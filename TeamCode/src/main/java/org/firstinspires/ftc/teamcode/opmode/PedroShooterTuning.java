@@ -81,6 +81,10 @@ public final class PedroShooterTuning extends PedroHiveTurretAim {
         flywheel.setPower(-speedPercent / 100.0);
     }
 
+    // Right bumper records bursts here, so shooter size moves to the right stick button.
+    @Override
+    protected boolean shooterSizeButton() { return gamepad1.right_stick_button; }
+
     @Override
     protected Pose aimOrigin(Pose pose) {
         double cos = Math.cos(pose.heading());
@@ -139,6 +143,7 @@ public final class PedroShooterTuning extends PedroHiveTurretAim {
         telemetry.addData("Shot trial", status);
         telemetry.addData("Shot readings", readiness);
         telemetry.addData("Saved trials", savedTrials);
+        telemetry.addLine("Press right stick to switch pollen/nectar size.");
         telemetry.addData("Blocker (hold LB)", blockerOpen ? "Open" : "Closed");
         telemetry.addData("Intake (hold right trigger)", intakeOn ? "On" : "Off");
         if (trial == null) {

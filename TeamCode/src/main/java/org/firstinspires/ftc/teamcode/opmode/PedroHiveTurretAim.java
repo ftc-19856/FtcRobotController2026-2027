@@ -14,6 +14,7 @@ import org.firstinspires.ftc.teamcode.RobotConfig;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.pedro.BlueAlliancePaths;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.util.Toggle;
 
 @Configurable
 @TeleOp(name = "Pedro Hive Turret Aim", group = "Test")
@@ -43,6 +44,8 @@ public class PedroHiveTurretAim extends OpMode {
     private Integer calibrationForwardTicks;
     private boolean previousX;
     private boolean previousY;
+    private ShooterSize shooterSize;
+    private Toggle nectarMode;
 
     @Override
     public void init() {
@@ -60,6 +63,7 @@ public class PedroHiveTurretAim extends OpMode {
         calibrationForwardTicks = null;
         previousX = false;
         previousY = false;
+        shooterSize = new ShooterSize(hardwareMap);
     }
 
     @Override
@@ -88,6 +92,8 @@ public class PedroHiveTurretAim extends OpMode {
 
     @Override
     public void start() {
+        nectarMode = new Toggle(false, shooterSizeButton());
+        shooterSize.set(false);
         localizer.update();
         if (pinpoint.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) return;
         if (!initializeFieldPose(localizer)) {
@@ -107,6 +113,11 @@ public class PedroHiveTurretAim extends OpMode {
 
     @Override
     public void loop() {
+        nectarMode.update(shooterSizeButton());
+        shooterSize.set(nectarMode.get());
+        telemetry.addData("Shooter size", shooterSize.connected()
+                ? (nectarMode.get() ? "Nectar" : "Pollen")
+                : "Servo not found: " + RobotConfig.SHOOTER_SIZE_SERVO);
         localizer.update();
         Pose pose = localizer.pose();
         String status;
@@ -153,6 +164,9 @@ public class PedroHiveTurretAim extends OpMode {
     protected void afterAimUpdate(Pose pose, double targetAngle, double actualAngle) { }
 
     protected boolean turretAimEnabled() { return true; }
+
+    /** Button that switches the shooter between pollen and nectar size. */
+    protected boolean shooterSizeButton() { return gamepad1.right_bumper; }
 
     protected PinpointConfig pinpointConfig() { return Constants.localizerConfig; }
 

@@ -14,6 +14,7 @@ public final class RobotConfig {
     public static final String HOOD = "hood";
     public static final String TRANSFER_COLOR_SENSOR = "transferColor";
     public static final String BLOCKER_SERVO = "blocker";
+    public static final String SHOOTER_SIZE_SERVO = "shooterSize";
     public static final String IMU = "imu";
     public static final String PINPOINT = "pinpoint";
     public static final String LIMELIGHT = "limelight";
