@@ -114,9 +114,9 @@ public class PedroHiveTurretAim extends OpMode {
     @Override
     public void loop() {
         nectarMode.update(shooterSizeButton());
-        shooterSize.set(nectarMode.get());
+        shooterSize.set(nectarSelected());
         telemetry.addData("Shooter size", shooterSize.connected()
-                ? (nectarMode.get() ? "Nectar" : "Pollen")
+                ? (nectarSelected() ? "Nectar" : "Pollen")
                 : "Servo not found: " + RobotConfig.SHOOTER_SIZE_SERVO);
         localizer.update();
         Pose pose = localizer.pose();
@@ -230,6 +230,9 @@ public class PedroHiveTurretAim extends OpMode {
         double maxTicks = Math.floor(MAX_TURRET_DEGREES * Math.abs(ticksPerDegree));
         return Math.max(-maxTicks, Math.min(maxTicks, Math.round(degrees * ticksPerDegree)));
     }
+
+    /** Allows a dashboard tuner to select the opening without simulating gamepad buttons. */
+    protected boolean nectarSelected() { return nectarMode != null && nectarMode.get(); }
 
     @Override
     public void stop() {

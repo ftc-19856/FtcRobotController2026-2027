@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Blue Panels Shooter Tuning</title>
+  <link rel="stylesheet" href="./tuner.css">
+  <script src="./tuner.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><div><a href="/">← Panels dashboard</a><h1>Shooter tuning</h1>
+      <p>Blue alliance · Pedro start (132, 109, 270°) · Four shots per trial</p></div>
+      <span id="connection" class="badge">Connecting</span></header>
+    <p class="intro">Run <strong>Blue Panels Shooter Tuning</strong> on the Driver Station. Point the turret straight ahead before START. Use the sticks to drive, or roll the robot to a test position.</p>
+    <div id="notice" class="notice" role="status" aria-live="polite">Waiting for the robot.</div>
+    <div class="grid">
+      <section class="card"><h2>1. Choose the setup</h2>
+        <div class="pair" role="group" aria-label="Projectile">
+          <button data-action="POLLEN" id="pollen" aria-pressed="false">Pollen <small>Servo 0.38</small></button>
+          <button data-action="NECTAR" id="nectar" aria-pressed="false">Nectar <small>Servo 0.70</small></button>
+        </div>
+        <div class="speed"><span id="speed">—</span><span>% speed</span></div>
+        <div class="four" role="group" aria-label="Speed adjustment">
+          <button data-action="MINUS_FIVE">−5%</button><button data-action="MINUS_ONE">−1%</button>
+          <button data-action="PLUS_ONE">+1%</button><button data-action="PLUS_FIVE">+5%</button>
+        </div>
+        <p class="hint">These change the selected projectile’s actual target by percentage points. Each projectile remembers its own speed for this session.</p>
+        <h3>Hive target</h3><div class="pair">
+          <button data-action="HIVE_UP" id="hiveUp">(83, 83)</button>
+          <button data-action="HIVE_DOWN" id="hiveDown">(83, 55)</button>
+        </div>
+      </section>
+      <section class="card"><h2>Live readings</h2>
+        <dl><div><dt>Pedro X / Y</dt><dd id="pose">—</dd></div>
+          <div><dt>Heading</dt><dd id="heading">—</dd></div>
+          <div><dt>Hive distance</dt><dd id="distance">—</dd></div>
+          <div><dt>Target / measured speed</dt><dd id="velocity">—</dd></div>
+          <div><dt>Turret</dt><dd id="aim">—</dd></div>
+          <div><dt>Battery</dt><dd id="voltage">—</dd></div></dl>
+        <div class="three">
+          <button data-action="SHOOTER" id="shooter">Shooter</button>
+          <button data-action="INTAKE" id="intake">Intake</button>
+          <button data-action="BLOCKER" id="blocker">Blocker</button>
+        </div>
+        <button data-action="STOP_ALL" class="stop">Stop shooter, aim & intake</button>
+      </section>
+      <section class="card"><h2>2. Fire a burst</h2>
+        <p>Load four of the selected projectile. Let the turret and flywheel settle, then start recording. The burst runs the intake/transfer and opens the blocker.</p>
+        <button data-action="START_BURST" class="primary" id="startBurst">Start four-shot burst</button>
+        <button data-action="FINISH_BURST" id="finishBurst">Finish feeding now</button>
+        <p class="hint" id="feedHint">Feed closes automatically after 3 seconds. The timer estimates feeding; it does not count balls.</p>
+        <p class="hint">The shooter stays on between bursts. Projectile, speed and hive are locked until all four results are saved.</p>
+      </section>
+      <section class="card"><h2>3. Mark the results in order</h2>
+        <p id="resultLabel">Shot 1 first, then 2, 3 and 4.</p>
+        <ol id="slots" class="slots" aria-label="Four shot results"></ol>
+        <div class="pair">
+          <button data-action="HIT" class="hit">Made it</button>
+          <button data-action="MISS">Missed</button>
+          <button data-action="HIGH">Too high</button>
+          <button data-action="LOW">Too low</button>
+        </div>
+        <button data-action="NOT_FIRED">Stayed in robot / did not fire</button>
+        <div class="pair"><button data-action="UNDO">Undo last result</button>
+          <button data-action="RETRY_SAVE" id="retrySave">Retry save</button></div>
+        <p class="hint">The fourth result saves the burst automatically. A ball that stayed in the robot is recorded separately from an aiming miss.</p>
+      </section>
+    </div>
+    <section class="card downloads"><div><h2>Saved trials <span id="saved">0</span></h2>
+      <p id="filename">A separate CSV is created for each tuning session.</p>
+      <p class="hint">STOP preserves unfinished trials as incomplete. Previous files are kept.</p></div>
+      <div><a id="sessionCsv" class="link-button" aria-disabled="true">Download this session</a>
+        <a id="allCsv" class="link-button">Download all pollen + nectar trials</a></div></section>
+  </main>
+</body>
+</html>
