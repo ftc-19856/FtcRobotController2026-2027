@@ -6,6 +6,7 @@
   api.search = '';
   api.hash = '';
   const byId = id => document.getElementById(id);
+  const speedInput = byId('speedInput');
   const buttons = [...document.querySelectorAll('button[data-action]')];
   const resultActions = new Set(['HIT', 'MISS', 'HIGH', 'LOW', 'NOT_FIRED']);
   const setupActions = new Set(['POLLEN','NECTAR','PLUS_ONE','PLUS_FIVE','MINUS_ONE','MINUS_FIVE','HIVE_UP','HIVE_DOWN','INTAKE','BLOCKER']);
@@ -31,7 +32,11 @@
     byId('connection').classList.toggle('good', !!active);
     if (commandError) byId('notice').textContent = commandError;
     else if (connected && state) byId('notice').textContent = state.message;
-    byId('speed').textContent = format(state?.speedPercent);
+    byId('speed').textContent = state?.speedPercent ?? '—';
+    const canSetSpeed = active && !busy && state.phase === 'READY';
+    speedInput.disabled = !canSetSpeed;
+    byId('applySpeed').disabled = !canSetSpeed;
+    if (document.activeElement !== speedInput) speedInput.value = state?.speedPercent ?? '';
     byId('pollen').setAttribute('aria-pressed', String(state?.projectile === 'POLLEN'));
     byId('nectar').setAttribute('aria-pressed', String(state?.projectile === 'NECTAR'));
     byId('hiveUp').classList.toggle('selected', state?.hiveY === 83);
@@ -92,7 +97,7 @@
     render();
   }
 
-  async function command(action) {
+  async function command(action, speedPercent) {
     if (!connected || !state?.running || busy) return;
     if (action === 'CLEAR_CSV' && !window.confirm('Erase all saved rows in this session CSV? Older session files will be kept.')) return;
     commandError = '';
@@ -102,6 +107,7 @@
     const token = state.token;
     const url = endpoint('/projectile-tuning/command');
     for (const [key,value] of Object.entries({id, token, action, trial:state.trialId ?? 0})) url.searchParams.set(key,value);
+    if (action === 'SET_SPEED') url.searchParams.set('speed', speedPercent);
     try {
       await request(url, {method:'POST'});
       let acknowledged = false;
@@ -121,6 +127,10 @@
   }
 
   for (const button of buttons) button.addEventListener('click', () => command(button.dataset.action));
+  byId('speedForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!speedInput.disabled && speedInput.reportValidity()) command('SET_SPEED', speedInput.valueAsNumber);
+  });
   async function refresh() { if (!busy) await poll(); setTimeout(refresh,250); }
   render();
   refresh();

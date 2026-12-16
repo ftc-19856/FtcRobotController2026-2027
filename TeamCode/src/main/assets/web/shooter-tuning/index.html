@@ -21,6 +21,11 @@
           <button data-action="NECTAR" id="nectar" aria-pressed="false">Nectar</button>
         </div>
         <div class="speed"><span id="speed">—</span><span>% speed</span></div>
+        <form id="speedForm">
+          <label for="speedInput">Shooter speed (%)</label>
+          <input id="speedInput" type="number" inputmode="decimal" min="1" max="100" step="any" required disabled>
+          <button id="applySpeed" type="submit" disabled>Set speed</button>
+        </form>
         <div class="four" role="group" aria-label="Speed adjustment">
           <button data-action="MINUS_FIVE">−5%</button><button data-action="MINUS_ONE">−1%</button>
           <button data-action="PLUS_ONE">+1%</button><button data-action="PLUS_FIVE">+5%</button>

@@ -19,7 +19,7 @@ public final class PanelsShotTuningWeb {
     private static final Gson JSON = new GsonBuilder().serializeNulls().create();
     private static volatile Channel active;
     enum Action {
-        POLLEN, NECTAR, PLUS_ONE, PLUS_FIVE, MINUS_ONE, MINUS_FIVE,
+        POLLEN, NECTAR, PLUS_ONE, PLUS_FIVE, MINUS_ONE, MINUS_FIVE, SET_SPEED,
         SHOOTER, INTAKE, BLOCKER, HIVE_UP, HIVE_DOWN, START_BURST, FINISH_BURST,
         HIT, MISS, HIGH, LOW, NOT_FIRED, UNDO, CLEAR_TRIAL, CLEAR_CSV, RETRY_SAVE, STOP_ALL
     }
@@ -28,10 +28,16 @@ public final class PanelsShotTuningWeb {
         final String id;
         final Action action;
         final int trialId;
+        final double speedPercent;
         Command(String id, Action action, int trialId) {
+            this(id, action, trialId, Double.NaN);
+        }
+
+        Command(String id, Action action, int trialId, double speedPercent) {
             this.id = id;
             this.action = action;
             this.trialId = trialId;
+            this.speedPercent = speedPercent;
         }
     }
 
@@ -102,8 +108,13 @@ public final class PanelsShotTuningWeb {
             try {
                 String id = params.get("id");
                 if (id == null || !id.matches("[A-Za-z0-9-]{1,64}")) throw new IllegalArgumentException();
-                Command command = new Command(id, Action.valueOf(params.get("action")),
-                        Integer.parseInt(params.get("trial")));
+                Action action = Action.valueOf(params.get("action"));
+                double speedPercent = Double.NaN;
+                if (action == Action.SET_SPEED) {
+                    speedPercent = Double.parseDouble(params.get("speed"));
+                    if (!(speedPercent >= 1 && speedPercent <= 100)) throw new IllegalArgumentException();
+                }
+                Command command = new Command(id, action, Integer.parseInt(params.get("trial")), speedPercent);
                 if (!channel.enqueue(command)) {
                     return response(NanoHTTPD.Response.Status.CONFLICT, "text/plain", "Tuner stopped or queue full");
                 }

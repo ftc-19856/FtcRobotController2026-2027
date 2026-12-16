@@ -15,8 +15,10 @@ public class PanelsShotTuningTest {
         assertEquals(67, settings.speedPercent(), 0);
         settings.projectile = PanelsShotSettings.Projectile.NECTAR;
         assertEquals(77.5, settings.speedPercent(), 0);
+        settings.setSpeedPercent(75.25);
+        assertEquals(75.25, settings.speedPercent(), 0);
         settings.adjust(1);
-        assertEquals(78.5, settings.speedPercent(), 0);
+        assertEquals(76.25, settings.speedPercent(), 0);
         settings.adjust(100);
         assertEquals(100, settings.speedPercent(), 0);
         settings.projectile = PanelsShotSettings.Projectile.POLLEN;

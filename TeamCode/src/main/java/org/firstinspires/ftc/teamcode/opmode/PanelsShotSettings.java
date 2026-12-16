@@ -17,8 +17,13 @@ final class PanelsShotSettings {
     }
 
     void adjust(int points) {
-        if (projectile == Projectile.NECTAR) nectarPercent = clamp(nectarPercent + points, 77.5);
-        else pollenPercent = clamp(pollenPercent + points, 62);
+        setSpeedPercent(speedPercent() + points);
+    }
+
+    void setSpeedPercent(double percent) {
+        double next = clamp(percent, speedPercent());
+        if (projectile == Projectile.NECTAR) nectarPercent = next;
+        else pollenPercent = next;
     }
 
     private static double clamp(double value, double fallback) {

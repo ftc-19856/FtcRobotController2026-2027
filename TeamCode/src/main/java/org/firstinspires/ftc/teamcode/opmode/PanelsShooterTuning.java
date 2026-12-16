@@ -107,7 +107,9 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
         double power = control.power(target, actualSpeed, now - previousUpdate);
         previousUpdate = now;
         flywheel.setPower(-power);
-        intake.setPower(firing || intakeOn ? FixedTurretIntakeShooterTeleOp.INTAKE_POWER : 0);
+        double intakePower = FixedTurretIntakeShooterTeleOp.INTAKE_POWER;
+        if (firing && nectarSelected()) intakePower *= 0.75;
+        intake.setPower(firing || intakeOn ? intakePower : 0);
         blocker.setPosition(firing || blockerOpen ? ShooterSize.blockerOpenPosition()
                 : ShooterSize.blockerBlockedPosition(nectarSelected()));
         telemetry.addData("Panels tuner", "http://192.168.43.1:8001/shooter-tuning/");
@@ -137,6 +139,7 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
             case POLLEN: if (idle) settings.projectile = PanelsShotSettings.Projectile.POLLEN; break;
             case NECTAR: if (idle) settings.projectile = PanelsShotSettings.Projectile.NECTAR; break;
             case PLUS_ONE: if (idle) settings.adjust(1); break;
+            case SET_SPEED: if (idle) settings.setSpeedPercent(command.speedPercent); break;
             case PLUS_FIVE: if (idle) settings.adjust(5); break;
             case MINUS_ONE: if (idle) settings.adjust(-1); break;
             case MINUS_FIVE: if (idle) settings.adjust(-5); break;
