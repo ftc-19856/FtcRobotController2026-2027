@@ -45,7 +45,6 @@
     byId('shooter').textContent = `Shooter ${state?.shooterOn ? 'ON' : 'OFF'}`;
     byId('intake').textContent = `Intake ${state?.intakeOn ? 'ON' : 'OFF'}`;
     byId('blocker').textContent = `Blocker ${state?.blockerOpen ? 'OPEN' : 'CLOSED'}`;
-    byId('feedHint').textContent = `Feed closes automatically after ${format(state?.feedSeconds)} seconds. The timer estimates feeding; it does not count balls.`;
     byId('saved').textContent = state?.savedTrials ?? 0;
     byId('filename').textContent = state?.filename ?? 'A separate CSV is created for each tuning session.';
     const phase = state?.phase;

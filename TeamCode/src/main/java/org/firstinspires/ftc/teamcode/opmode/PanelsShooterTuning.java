@@ -21,7 +21,6 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
     public static double START_POLLEN_PERCENT = 62;
     public static double START_NECTAR_PERCENT = 77.5;
     public static double FULL_SPEED_TICKS_PER_SECOND = 2300;
-    public static double BURST_FEED_SECONDS = 3;
 
     private DcMotor intake;
     private DcMotorEx flywheel;
@@ -34,7 +33,7 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
     private PanelsShotTrial lastSaved;
     private boolean started, shooterOn, intakeOn, blockerOpen, downHive;
     private boolean saveError;
-    private double fullSpeed, previousUpdate, feedSeconds;
+    private double fullSpeed, previousUpdate;
     private int nextTrialId, savedTrials;
     private String message = "Waiting for START";
 
@@ -101,7 +100,6 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
         if (trial != null && trial.recording) {
             trial.sample(pose.x(), pose.y(), Math.toDegrees(pose.heading()), actualSpeed,
                     targetAngle, actualAngle, now);
-            if (now - trial.startSeconds >= feedSeconds) finishBurst(now);
         }
         boolean firing = trial != null && trial.recording;
         double target = shooterOn ? (trial != null ? trial.targetSpeed
@@ -156,8 +154,6 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
                     message = "Turn shooter on and check Pedro pose and shot file before recording.";
                     break;
                 }
-                feedSeconds = Double.isFinite(BURST_FEED_SECONDS)
-                        ? Math.max(0.2, Math.min(10, BURST_FEED_SECONDS)) : 3;
                 trial = new PanelsShotTrial(nextTrialId++, settings.projectile.name(), settings.speedPercent(),
                         fullSpeed * settings.speedPercent() / 100, hiveX(), hiveY(), pose.x(), pose.y(),
                         Math.toDegrees(pose.heading()), actualSpeed, batteryVolts(), now,
@@ -165,7 +161,7 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
                 saveError = false;
                 intakeOn = false;
                 blockerOpen = false;
-                message = "Feeding four shots. Then mark each result in firing order.";
+                message = "Feeding. Press Finish feeding now after the four shots, then mark each result.";
                 break;
             case FINISH_BURST: if (trial != null && trial.recording) finishBurst(now); break;
             case CLEAR_TRIAL:
@@ -248,7 +244,6 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
         data.put("saveError", saveError);
         data.put("savedTrials", savedTrials);
         data.put("filename", log == null ? null : log.filename());
-        data.put("feedSeconds", trial != null ? feedSeconds : BURST_FEED_SECONDS);
         channel.publish(data);
     }
 
