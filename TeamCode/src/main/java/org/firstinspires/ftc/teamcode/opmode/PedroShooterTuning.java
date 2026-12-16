@@ -191,7 +191,7 @@ public final class PedroShooterTuning extends PedroHiveTurretAim {
 
     private void setBlocker(boolean open) {
         blocker.setPosition(open ? FixedTurretIntakeShooterTeleOp.BLOCKER_CLEAR_POSITION
-                : FixedTurretIntakeShooterTeleOp.BLOCKER_BLOCKED_POSITION);
+                : ShooterSize.blockerBlockedPosition(nectarSelected()));
         if (blocker instanceof ServoImplEx) ((ServoImplEx) blocker).setPwmEnable();
         blockerOpen = open;
     }

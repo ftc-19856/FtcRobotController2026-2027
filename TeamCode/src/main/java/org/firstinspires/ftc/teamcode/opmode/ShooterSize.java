@@ -19,6 +19,10 @@ public final class ShooterSize {
         return servo != null;
     }
 
+    static double blockerBlockedPosition(boolean nectar) {
+        return FixedTurretIntakeShooterTeleOp.BLOCKER_BLOCKED_POSITION + (nectar ? 0.02 : 0);
+    }
+
     /** Called after START by the existing pollen/nectar toggle. */
     public void set(boolean nectar) {
         double position = nectar ? NECTAR_POSITION : POLLEN_POSITION;

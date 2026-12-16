@@ -78,7 +78,7 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
         intakeOn = false;
         blockerOpen = false;
         started = true;
-        blocker.setPosition(FixedTurretIntakeShooterTeleOp.BLOCKER_BLOCKED_POSITION);
+        blocker.setPosition(ShooterSize.blockerBlockedPosition(nectarSelected()));
         message = log == null ? "Shot file unavailable; restart after fixing storage"
                 : "Ready. Choose projectile and speed, then start a four-shot burst.";
     }
@@ -109,7 +109,7 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
         flywheel.setPower(-power);
         intake.setPower(firing || intakeOn ? FixedTurretIntakeShooterTeleOp.INTAKE_POWER : 0);
         blocker.setPosition(firing || blockerOpen ? FixedTurretIntakeShooterTeleOp.BLOCKER_CLEAR_POSITION
-                : FixedTurretIntakeShooterTeleOp.BLOCKER_BLOCKED_POSITION);
+                : ShooterSize.blockerBlockedPosition(nectarSelected()));
         telemetry.addData("Panels tuner", "http://192.168.43.1:8001/shooter-tuning/");
         telemetry.addData("Trial", message);
         telemetry.addData("Projectile / speed", "%s / %.1f%%", settings.projectile, settings.speedPercent());
@@ -260,7 +260,7 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
     @Override public void stop() {
         if (intake != null) intake.setPower(0);
         if (flywheel != null) flywheel.setPower(0);
-        if (started && blocker != null) blocker.setPosition(FixedTurretIntakeShooterTeleOp.BLOCKER_BLOCKED_POSITION);
+        if (started && blocker != null) blocker.setPosition(ShooterSize.blockerBlockedPosition(nectarSelected()));
         if (trial != null && log != null) {
             if (trial.recording) trial.finish(getRuntime());
             // Preserve unfinished observations as complete=false, never as four misses.
