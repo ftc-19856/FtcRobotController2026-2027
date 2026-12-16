@@ -21,8 +21,6 @@ import org.firstinspires.ftc.teamcode.util.ShooterVelocity;
 public final class FixedTurretIntakeShooterTeleOp extends OpMode {
     public static final double INTAKE_POWER = -1.0;
     public static final double TURRET_HOLD_POWER = 0.2;
-    public static final double BLOCKER_BLOCKED_POSITION = 0.145;
-    public static final double BLOCKER_CLEAR_POSITION = 0.0;
 
     private DcMotor intake;
     private MecanumDrive drive;
@@ -84,9 +82,9 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
         shooter.setEnabled(shooterToggle.get());
         turret.setPower(TURRET_HOLD_POWER);
         if (gamepad1.a) {
-            blocker.setPosition(BLOCKER_CLEAR_POSITION);
+            blocker.setPosition(ShooterSize.blockerOpenPosition());
         } else {
-            blocker.setPosition(BLOCKER_BLOCKED_POSITION);
+            blocker.setPosition(ShooterSize.blockerBlockedPosition(false));
         }
         if (blocker instanceof ServoImplEx) {
             ((ServoImplEx) blocker).setPwmEnable();
@@ -117,7 +115,7 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
         if (turret != null) turret.setPower(0);
         // Cancelling INIT must not reposition the servo.
         if (wasRunning && blocker != null) {
-            blocker.setPosition(BLOCKER_BLOCKED_POSITION);
+            blocker.setPosition(ShooterSize.blockerBlockedPosition(false));
             if (blocker instanceof ServoImplEx) ((ServoImplEx) blocker).setPwmEnable();
         }
     }

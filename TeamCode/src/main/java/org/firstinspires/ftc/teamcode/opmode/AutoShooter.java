@@ -67,7 +67,7 @@ final class AutoShooter {
             turret.setPower(0);
             turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
-        setBlocker(FixedTurretIntakeShooterTeleOp.BLOCKER_BLOCKED_POSITION);
+        setBlocker(ShooterSize.blockerBlockedPosition(false));
     }
 
     void spinUp() {
@@ -77,12 +77,12 @@ final class AutoShooter {
     }
 
     void openBlocker() {
-        setBlocker(FixedTurretIntakeShooterTeleOp.BLOCKER_CLEAR_POSITION);
+        setBlocker(ShooterSize.blockerOpenPosition());
     }
 
     /** Closes the blocker and stops the flywheel; leaves the turret setting unchanged. */
     void finishShooting() {
-        setBlocker(FixedTurretIntakeShooterTeleOp.BLOCKER_BLOCKED_POSITION);
+        setBlocker(ShooterSize.blockerBlockedPosition(false));
         stopFlywheel();
     }
 

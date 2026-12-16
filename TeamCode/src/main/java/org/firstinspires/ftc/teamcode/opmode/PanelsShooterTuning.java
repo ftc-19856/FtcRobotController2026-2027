@@ -108,7 +108,7 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
         previousUpdate = now;
         flywheel.setPower(-power);
         intake.setPower(firing || intakeOn ? FixedTurretIntakeShooterTeleOp.INTAKE_POWER : 0);
-        blocker.setPosition(firing || blockerOpen ? FixedTurretIntakeShooterTeleOp.BLOCKER_CLEAR_POSITION
+        blocker.setPosition(firing || blockerOpen ? ShooterSize.blockerOpenPosition()
                 : ShooterSize.blockerBlockedPosition(nectarSelected()));
         telemetry.addData("Panels tuner", "http://192.168.43.1:8001/shooter-tuning/");
         telemetry.addData("Trial", message);

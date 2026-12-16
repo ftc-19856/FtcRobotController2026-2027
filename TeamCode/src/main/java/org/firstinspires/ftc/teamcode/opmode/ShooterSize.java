@@ -10,6 +10,12 @@ import org.firstinspires.ftc.teamcode.RobotConfig;
 public final class ShooterSize {
     public static volatile double POLLEN_POSITION = 0.38;
     public static volatile double NECTAR_POSITION = 0.70;
+    private static final double DEFAULT_BLOCKER_OPEN = 0.0;
+    private static final double DEFAULT_BLOCKER_POLLEN = 0.145;
+    private static final double DEFAULT_BLOCKER_NECTAR = 0.165;
+    public static volatile double BLOCKER_OPEN_POSITION = DEFAULT_BLOCKER_OPEN;
+    public static volatile double BLOCKER_POLLEN_CLOSED_POSITION = DEFAULT_BLOCKER_POLLEN;
+    public static volatile double BLOCKER_NECTAR_CLOSED_POSITION = DEFAULT_BLOCKER_NECTAR;
 
     private final Servo servo;
 
@@ -21,8 +27,18 @@ public final class ShooterSize {
         return servo != null;
     }
 
+    static double blockerOpenPosition() {
+        return validPositionOrDefault(BLOCKER_OPEN_POSITION, DEFAULT_BLOCKER_OPEN);
+    }
+
     static double blockerBlockedPosition(boolean nectar) {
-        return FixedTurretIntakeShooterTeleOp.BLOCKER_BLOCKED_POSITION + (nectar ? 0.02 : 0);
+        return nectar
+                ? validPositionOrDefault(BLOCKER_NECTAR_CLOSED_POSITION, DEFAULT_BLOCKER_NECTAR)
+                : validPositionOrDefault(BLOCKER_POLLEN_CLOSED_POSITION, DEFAULT_BLOCKER_POLLEN);
+    }
+
+    private static double validPositionOrDefault(double position, double fallback) {
+        return position >= 0 && position <= 1 ? position : fallback;
     }
 
     /** Called after START by the existing pollen/nectar toggle. */

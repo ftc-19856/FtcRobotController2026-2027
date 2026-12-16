@@ -159,7 +159,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     }
 
     private void setBlocker(boolean open) {
-        blocker.setPosition(open ? FixedTurretIntakeShooterTeleOp.BLOCKER_CLEAR_POSITION
+        blocker.setPosition(open ? ShooterSize.blockerOpenPosition()
                 : ShooterSize.blockerBlockedPosition(nectarSelected()));
         if (blocker instanceof ServoImplEx) ((ServoImplEx) blocker).setPwmEnable();
     }
