@@ -68,6 +68,7 @@
       if (resultActions.has(action)) allowed &&= phase === 'SCORING' && (state.results?.length ?? 0) < 4;
       if (action === 'START_BURST') allowed &&= phase === 'READY' && state.shooterOn && !!state.filename;
       if (action === 'FINISH_BURST') allowed &&= phase === 'FIRING';
+      if (action === 'CLEAR_TRIAL') allowed &&= phase === 'FIRING' || phase === 'SCORING';
       if (action === 'UNDO') allowed &&= phase === 'SCORING' && (state.results?.length ?? 0) > 0;
       if (action === 'RETRY_SAVE') allowed &&= !!state.saveError;
       button.disabled = !allowed;

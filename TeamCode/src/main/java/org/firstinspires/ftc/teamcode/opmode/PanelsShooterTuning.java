@@ -168,6 +168,15 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
                 message = "Feeding four shots. Then mark each result in firing order.";
                 break;
             case FINISH_BURST: if (trial != null && trial.recording) finishBurst(now); break;
+            case CLEAR_TRIAL:
+                if (trial != null) {
+                    trial = null;
+                    saveError = false;
+                    intakeOn = false;
+                    blockerOpen = false;
+                    message = "Trial cleared without saving. Ready for another burst.";
+                }
+                break;
             case UNDO: if (trial != null) { trial.undo(); saveError = false; } break;
             case RETRY_SAVE: if (trial != null && trial.complete()) saveTrial(); break;
             default:
