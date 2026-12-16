@@ -9,10 +9,10 @@ import org.firstinspires.ftc.teamcode.RobotConfig;
 @Configurable
 public final class ShooterSize {
     public static volatile double POLLEN_POSITION = 0.38;
-    public static volatile double NECTAR_POSITION = 0.70;
+    public static volatile double NECTAR_POSITION = 0.68;
     private static final double DEFAULT_BLOCKER_OPEN = 0.0;
-    private static final double DEFAULT_BLOCKER_POLLEN = 0.145;
-    private static final double DEFAULT_BLOCKER_NECTAR = 0.165;
+    private static final double DEFAULT_BLOCKER_POLLEN = 0.50;
+    private static final double DEFAULT_BLOCKER_NECTAR = 0.50;
     public static volatile double BLOCKER_OPEN_POSITION = DEFAULT_BLOCKER_OPEN;
     public static volatile double BLOCKER_POLLEN_CLOSED_POSITION = DEFAULT_BLOCKER_POLLEN;
     public static volatile double BLOCKER_NECTAR_CLOSED_POSITION = DEFAULT_BLOCKER_NECTAR;
