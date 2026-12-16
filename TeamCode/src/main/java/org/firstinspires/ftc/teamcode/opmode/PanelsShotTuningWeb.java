@@ -21,7 +21,7 @@ public final class PanelsShotTuningWeb {
     enum Action {
         POLLEN, NECTAR, PLUS_ONE, PLUS_FIVE, MINUS_ONE, MINUS_FIVE,
         SHOOTER, INTAKE, BLOCKER, HIVE_UP, HIVE_DOWN, START_BURST, FINISH_BURST,
-        HIT, MISS, HIGH, LOW, NOT_FIRED, UNDO, CLEAR_TRIAL, RETRY_SAVE, STOP_ALL
+        HIT, MISS, HIGH, LOW, NOT_FIRED, UNDO, CLEAR_TRIAL, CLEAR_CSV, RETRY_SAVE, STOP_ALL
     }
 
     static final class Command {

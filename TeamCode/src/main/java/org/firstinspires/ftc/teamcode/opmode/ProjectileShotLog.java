@@ -38,6 +38,12 @@ final class ProjectileShotLog {
 
     String filename() { return file.getName(); }
 
+    void clear() throws IOException {
+        synchronized (LOCK) {
+            try (FileWriter writer = new FileWriter(file, false)) { writer.write(HEADER + "\n"); }
+        }
+    }
+
     void append(PanelsShotTrial trial) throws IOException {
         synchronized (LOCK) {
             try (FileWriter writer = new FileWriter(file, true)) {

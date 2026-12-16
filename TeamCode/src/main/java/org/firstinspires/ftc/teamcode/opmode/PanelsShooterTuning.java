@@ -177,6 +177,18 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
                     message = "Trial cleared without saving. Ready for another burst.";
                 }
                 break;
+            case CLEAR_CSV:
+                if (idle && log != null) {
+                    try {
+                        log.clear();
+                        savedTrials = 0;
+                        lastSaved = null;
+                        message = "Current session CSV cleared. Older session files are kept.";
+                    } catch (IOException exception) {
+                        message = "Could not clear CSV: " + exception.getMessage();
+                    }
+                }
+                break;
             case UNDO: if (trial != null) { trial.undo(); saveError = false; } break;
             case RETRY_SAVE: if (trial != null && trial.complete()) saveTrial(); break;
             default:

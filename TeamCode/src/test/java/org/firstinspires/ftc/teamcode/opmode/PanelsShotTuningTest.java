@@ -85,6 +85,21 @@ public class PanelsShotTuningTest {
                 ProjectileShotLog.export(directory, "../../outside.csv").trim());
     }
 
+    @Test public void clearingCurrentCsvPreservesOtherSessionsAndCanRecordAgain() throws Exception {
+        File directory = folder.newFolder();
+        ProjectileShotLog old = new ProjectileShotLog(directory);
+        ProjectileShotLog current = new ProjectileShotLog(directory);
+        PanelsShotTrial trial = trial(1, "POLLEN");
+        trial.finish(13);
+        old.append(trial);
+        current.append(trial);
+        current.clear();
+        assertEquals(ProjectileShotLog.HEADER, ProjectileShotLog.export(directory, current.filename()).trim());
+        assertEquals(2, ProjectileShotLog.export(directory, old.filename()).trim().split("\n").length);
+        current.append(trial);
+        assertEquals(2, ProjectileShotLog.export(directory, current.filename()).trim().split("\n").length);
+    }
+
     @Test public void networkCommandsAreQueuedDeduplicatedAndRejectedAfterStop() {
         PanelsShotTuningWeb.Channel channel = new PanelsShotTuningWeb.Channel();
         PanelsShotTuningWeb.Command command = new PanelsShotTuningWeb.Command(

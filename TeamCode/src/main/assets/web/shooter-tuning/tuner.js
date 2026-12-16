@@ -69,6 +69,7 @@
       if (action === 'START_BURST') allowed &&= phase === 'READY' && state.shooterOn && !!state.filename;
       if (action === 'FINISH_BURST') allowed &&= phase === 'FIRING';
       if (action === 'CLEAR_TRIAL') allowed &&= phase === 'FIRING' || phase === 'SCORING';
+      if (action === 'CLEAR_CSV') allowed &&= phase === 'READY' && !!state.filename;
       if (action === 'UNDO') allowed &&= phase === 'SCORING' && (state.results?.length ?? 0) > 0;
       if (action === 'RETRY_SAVE') allowed &&= !!state.saveError;
       button.disabled = !allowed;
@@ -94,6 +95,7 @@
 
   async function command(action) {
     if (!connected || !state?.running || busy) return;
+    if (action === 'CLEAR_CSV' && !window.confirm('Erase all saved rows in this session CSV? Older session files will be kept.')) return;
     commandError = '';
     busy = true;
     render();
