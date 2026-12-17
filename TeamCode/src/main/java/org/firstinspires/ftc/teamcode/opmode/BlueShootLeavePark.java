@@ -14,13 +14,9 @@ public final class BlueShootLeavePark extends ShootLeaveParkAuto {
     @Override
     protected boolean holdTurretDuringAuto() { return false; }
 
+    // The flywheel speed comes from PollenShotSpeed.
     @Override
     protected double hiveY() { return 83; }
-
-    @Override
-    protected double tunedShooterSpeedTicksPerSecond() {
-        return 0.59 * TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND;
-    }
 
     @Override
     protected AllianceAutonomousPaths createPaths() {

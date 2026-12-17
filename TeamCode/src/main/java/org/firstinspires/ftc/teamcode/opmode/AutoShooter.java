@@ -22,8 +22,9 @@ final class AutoShooter {
     private final ShooterVelocity shooter;
     private final DcMotorEx flywheel;
     private final TuningFlywheelControl tuningControl;
-    private final double baseTarget;
+    private double baseTarget;
     private double tunedTarget;
+    private double trimTicksPerSecond;
     private final ElapsedTime speedTimer = new ElapsedTime();
     private boolean spinning;
     private final DcMotor turret;
@@ -54,8 +55,21 @@ final class AutoShooter {
 
     double baseTarget() { return baseTarget; }
 
+    /**
+     * Changes the tuned speed between shots (same meaning as the constructor's, so the Pedro
+     * reduction still applies), keeping the trim given to start(). Only for tuned speeds.
+     */
+    void setTunedSpeed(double tunedSpeedTicksPerSecond) {
+        if (tuningControl == null || !(tunedSpeedTicksPerSecond > 0)) return;
+        baseTarget = Math.max(0, tunedSpeedTicksPerSecond - RobotConfig.PEDRO_SHOOTER_REDUCTION_PERCENT
+                / 100.0 * TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND);
+        tunedTarget = Math.max(0, Math.min(TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND,
+                baseTarget + trimTicksPerSecond));
+    }
+
     /** Call at START: nothing moves during INIT. */
     void start(boolean holdTurret, double trimTicksPerSecond) {
+        this.trimTicksPerSecond = trimTicksPerSecond;
         tunedTarget = Math.max(0, Math.min(TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND,
                 baseTarget + trimTicksPerSecond));
         if (holdTurret) {

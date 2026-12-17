@@ -164,9 +164,9 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         if (blocker instanceof ServoImplEx) ((ServoImplEx) blocker).setPwmEnable();
     }
 
-    protected double pollenSpeedTarget(double distance) {
-        return TuningFlywheelControl.speedForDistance(distance)
-                - FULL_SPEED_TICKS_PER_SECOND * RobotConfig.PEDRO_SHOOTER_REDUCTION_PERCENT / 100.0;
+    // The shared calibration (PollenShotSpeed) for the hive being aimed at.
+    private double pollenSpeedTarget(double distance) {
+        return PollenShotSpeed.target(hiveX(), hiveY(), distance, nectarSelected());
     }
 
     @Override

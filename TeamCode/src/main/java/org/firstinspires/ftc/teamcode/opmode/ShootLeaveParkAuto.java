@@ -49,10 +49,10 @@ public abstract class ShootLeaveParkAuto extends PedroPollenShootAndPark {
 
     protected abstract double hiveY();
 
+    // The shared autonomous speed (PollenShotSpeed.AUTO_POLLEN_PERCENT).
     @Override
-    protected double tunedShooterSpeedTicksPerSecond() {
-        Pose shoot = shootingTargetPose();
-        return TuningFlywheelControl.speedForDistance(Math.hypot(83 - shoot.x(), hiveY() - shoot.y()));
+    protected final double tunedShooterSpeedTicksPerSecond() {
+        return PollenShotSpeed.forAutoShooter();
     }
 
     @Override
