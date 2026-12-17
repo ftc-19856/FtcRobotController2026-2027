@@ -140,7 +140,8 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         double maxTrim = 0.20 * FULL_SPEED_TICKS_PER_SECOND;
         speedTrim = Math.max(-maxTrim, Math.min(maxTrim,
                 speedTrim + FULL_SPEED_TICKS_PER_SECOND * speedChangePercent / 100.0));
-        double targetSpeed = shootingToggle.get() ? baseSpeed + speedTrim : 0;
+        double targetSpeed = shootingToggle.get()
+                ? shooterSpeedTarget(baseSpeed + speedTrim, FULL_SPEED_TICKS_PER_SECOND) : 0;
         double encoderSpeed = flywheel.getVelocity();
         double now = getRuntime();
         flywheel.setPower(-flywheelControl.power(targetSpeed, encoderSpeed, now - previousSpeedUpdate));

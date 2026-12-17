@@ -104,7 +104,7 @@ public final class PedroShooterTuning extends PedroHiveTurretAim {
                     speedPercent + change));
         }
         double now = getRuntime();
-        double targetSpeed = fullSpeed * (speedPercent / 100.0);
+        double targetSpeed = shooterSpeedTarget(fullSpeed * (speedPercent / 100.0), fullSpeed);
         double encoderVelocity = flywheel.getVelocity();
         double actualSpeed = Math.abs(encoderVelocity);
         double power = flywheelControl.power(targetSpeed, encoderVelocity, now - previousSpeedUpdate);
@@ -137,7 +137,8 @@ public final class PedroShooterTuning extends PedroHiveTurretAim {
         previous.copy(gamepad1);
 
         telemetry.addData("Hive distance (in)", "%.1f", distance);
-        telemetry.addData("Shooter setting", "%d%%", speedPercent);
+        telemetry.addData("Pollen speed setting", "%d%%", speedPercent);
+        telemetry.addData("Selected shooter setting", "%.1f%%", 100 * targetSpeed / fullSpeed);
         telemetry.addData("Shooter target / actual (ticks/s)", "%.0f / %.0f", targetSpeed, actualSpeed);
         telemetry.addData("Shooter signed encoder / motor power", "%.0f / %.2f", encoderVelocity, -power);
         telemetry.addData("Shot trial", status);

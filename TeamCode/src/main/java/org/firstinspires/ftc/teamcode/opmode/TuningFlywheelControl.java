@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.opmode;
 /** Flywheel speed estimates and feedback from the measured encoder speed. */
 final class TuningFlywheelControl {
     static final double FULL_SPEED_TICKS_PER_SECOND = 2300;
+    private static final double NECTAR_SPEED_MULTIPLIER = 1.25;
     private static final double PROPORTIONAL_GAIN = 0.7;
     private static final double INTEGRAL_GAIN = 1.2;
 
@@ -12,6 +13,11 @@ final class TuningFlywheelControl {
 
     TuningFlywheelControl(double fullSpeed) {
         this.fullSpeed = fullSpeed;
+    }
+
+    static double targetForMode(double pollenTarget, boolean nectar, double fullSpeed) {
+        return Math.max(0, Math.min(fullSpeed,
+                pollenTarget * (nectar ? NECTAR_SPEED_MULTIPLIER : 1)));
     }
 
     static double speedForDistance(double distance) {

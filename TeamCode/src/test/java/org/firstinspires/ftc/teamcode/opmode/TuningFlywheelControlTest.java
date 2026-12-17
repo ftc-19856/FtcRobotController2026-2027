@@ -7,6 +7,20 @@ import org.junit.Test;
 
 public class TuningFlywheelControlTest {
     @Test
+    public void nectarBoostTracksPollenSettingAndReturnsToPollenSpeed() {
+        assertEquals(1500, TuningFlywheelControl.targetForMode(1500, false, 2300), 0);
+        assertEquals(1875, TuningFlywheelControl.targetForMode(1500, true, 2300), 0);
+        assertEquals(2000, TuningFlywheelControl.targetForMode(1600, true, 2300), 0);
+        assertEquals(1600, TuningFlywheelControl.targetForMode(1600, false, 2300), 0);
+    }
+
+    @Test
+    public void nectarBoostRespectsFullSpeedAndKeepsZeroOff() {
+        assertEquals(2300, TuningFlywheelControl.targetForMode(2000, true, 2300), 0);
+        assertEquals(0, TuningFlywheelControl.targetForMode(0, true, 2300), 0);
+    }
+
+    @Test
     public void eitherEncoderSignProducesTheSameCorrection() {
         TuningFlywheelControl positive = new TuningFlywheelControl(2300);
         TuningFlywheelControl negative = new TuningFlywheelControl(2300);

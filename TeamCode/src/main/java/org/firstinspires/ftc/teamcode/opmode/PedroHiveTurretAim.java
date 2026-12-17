@@ -168,6 +168,12 @@ public class PedroHiveTurretAim extends OpMode {
     /** Button that switches the shooter between pollen and nectar size. */
     protected boolean shooterSizeButton() { return gamepad1.right_bumper; }
 
+    /** Apply the selected projectile's speed after the pollen setting and driver trim. */
+    protected final double shooterSpeedTarget(double pollenTarget, double fullSpeed) {
+        return TuningFlywheelControl.targetForMode(pollenTarget,
+                nectarMode != null && nectarMode.get(), fullSpeed);
+    }
+
     protected PinpointConfig pinpointConfig() { return Constants.localizerConfig; }
 
     protected boolean initializeFieldPose(PinpointLocalizer localizer) {
