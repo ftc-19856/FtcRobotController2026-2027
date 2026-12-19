@@ -55,6 +55,7 @@ import static org.firstinspires.ftc.teamcode.opmode.HiveGardenTuning.*;
  * field center, the way the team mirrored its other red routes.
  */
 public abstract class HiveGardenAuto extends OpMode {
+    private FlowerIntake flower;
     static final int HIVE_PIPELINE_INDEX = 2;
     static final double AUTO_LIMIT_SECONDS = 30;
 
@@ -195,7 +196,7 @@ public abstract class HiveGardenAuto extends OpMode {
 
     @Override
     public final void init() {
-        FlowerIntake.raiseIfPresent(hardwareMap);
+        flower = FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         Scheduler.reset();
         Constants.drivetrainConfig.manualBrakeMode.set(true);
@@ -232,6 +233,7 @@ public abstract class HiveGardenAuto extends OpMode {
 
     @Override
     public final void init_loop() {
+        flower.update();
         // Same flywheel trim controls as Red/Blue Shoot Leave Park.
         if (gamepad1.x && !previousButtons.x) {
             trimPoints = 0;
@@ -306,6 +308,7 @@ public abstract class HiveGardenAuto extends OpMode {
 
     @Override
     public final void loop() {
+        flower.update();
         Pose pose = follower.pose();
         if (!Double.isFinite(pose.x()) || !Double.isFinite(pose.y())
                 || !Double.isFinite(pose.heading())) {

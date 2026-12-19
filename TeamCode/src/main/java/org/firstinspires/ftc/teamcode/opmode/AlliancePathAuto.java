@@ -20,6 +20,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 /** Drive to shooting position, pause, then park. No vision or shooting. */
 public abstract class AlliancePathAuto extends OpMode {
+    private FlowerIntake flower;
     public static final double SHOOT_WAIT_MS = 3000;
     private static final double AUTO_LIMIT_SECONDS = 30;
     private final ElapsedTime timer = new ElapsedTime();
@@ -33,7 +34,7 @@ public abstract class AlliancePathAuto extends OpMode {
 
     @Override
     public final void init() {
-        FlowerIntake.raiseIfPresent(hardwareMap);
+        flower = FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         Scheduler.reset();
         route = createPaths();
@@ -46,6 +47,7 @@ public abstract class AlliancePathAuto extends OpMode {
 
     @Override
     public final void init_loop() {
+        flower.update();
         follower.update();
         showTelemetry();
     }
@@ -76,6 +78,7 @@ public abstract class AlliancePathAuto extends OpMode {
 
     @Override
     public final void loop() {
+        flower.update();
         Pose pose = follower.pose();
         if (!Double.isFinite(pose.x()) || !Double.isFinite(pose.y())
                 || !Double.isFinite(pose.heading())) {

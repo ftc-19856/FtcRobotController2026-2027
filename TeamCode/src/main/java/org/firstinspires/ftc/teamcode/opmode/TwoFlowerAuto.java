@@ -26,7 +26,7 @@ public abstract class TwoFlowerAuto extends OpMode {
     private FieldPoseMemory poseMemory;
     private GoBildaPinpointDriver pinpoint;
     private DcMotor intake;
-    private Servo flower;
+    private FlowerIntake flower;
     private AutoShooter shooter;
     private ShooterSize size;
     private HiveSideMap map;
@@ -57,8 +57,7 @@ public abstract class TwoFlowerAuto extends OpMode {
     }
 
     @Override public final void init() {
-        flower = hardwareMap.get(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO);
-        FlowerIntake.raise(flower);
+        flower = new FlowerIntake(hardwareMap.get(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO));
         map = new HiveSideMap(isBlue());
         start = firstShot(isBlue());
         tipped = tippedPose(isBlue());
@@ -84,6 +83,7 @@ public abstract class TwoFlowerAuto extends OpMode {
     }
 
     @Override public final void init_loop() {
+        flower.update();
         follower.update();
         showTelemetry();
     }
@@ -95,7 +95,7 @@ public abstract class TwoFlowerAuto extends OpMode {
             return;
         }
         poseMemory.startAuto(follower.localizer, start);
-        flower.setPosition(RobotConfig.FLOWER_INTAKE_UP);
+        flower.setUp(true);
         shooter.start(true, 0);
         size.set(false);
         status = "Preloads";
@@ -105,6 +105,7 @@ public abstract class TwoFlowerAuto extends OpMode {
     }
 
     @Override public final void loop() {
+        flower.update();
         if (phase != Phase.DONE) {
             follower.update();
             poseMemory.record(follower.pose());
@@ -132,7 +133,7 @@ public abstract class TwoFlowerAuto extends OpMode {
             if (phase == Phase.CREEP || phase == Phase.UP || phase == Phase.DOWN) {
                 stopDrive();
                 intake.setPower(0);
-                flower.setPosition(RobotConfig.FLOWER_INTAKE_UP);
+                flower.setUp(true);
                 drive(Phase.BACK_OUT, approach);
             } else {
                 park();
@@ -157,7 +158,7 @@ public abstract class TwoFlowerAuto extends OpMode {
                 } else {
                     // Close the blocker and keep the intake motor running through pickup and retreat.
                     shooter.finishShooting();
-                    flower.setPosition(RobotConfig.FLOWER_INTAKE_DOWN);
+                    flower.setUp(false);
                     approach = FlowerPickup.approach(isBlue(), flowerIndex);
                     drive(Phase.APPROACH, approach);
                 }
@@ -178,7 +179,7 @@ public abstract class TwoFlowerAuto extends OpMode {
                 stopDrive();
                 status = "Flower " + (flowerIndex + 1) + ": " + result;
                 if (result == FlowerPickup.Result.CONTACT) {
-                    flower.setPosition(RobotConfig.FLOWER_INTAKE_UP);
+                    flower.setUp(true);
                     enter(Phase.UP);
                 } else {
                     // No confirmed contact. Don't push harder or wiggle in free space.
@@ -187,7 +188,7 @@ public abstract class TwoFlowerAuto extends OpMode {
                 break;
             case UP:
                 if (elapsed >= FlowerPickup.WIGGLE_UP_SECONDS) {
-                    flower.setPosition(RobotConfig.FLOWER_INTAKE_DOWN);
+                    flower.setUp(false);
                     enter(Phase.DOWN);
                 }
                 break;
@@ -202,7 +203,7 @@ public abstract class TwoFlowerAuto extends OpMode {
                         park();
                     } else {
                         intake.setPower(0);
-                        flower.setPosition(RobotConfig.FLOWER_INTAKE_UP);
+                        flower.setUp(true);
                         flowerIndex++;
                         shooter.spinUp();
                         drive(Phase.AIM, tipped);
@@ -248,7 +249,7 @@ public abstract class TwoFlowerAuto extends OpMode {
     private void park() {
         intake.setPower(0);
         shooter.finishShooting();
-        flower.setPosition(RobotConfig.FLOWER_INTAKE_UP);
+        flower.setUp(true);
         drive(Phase.PARK, park);
     }
 
@@ -271,7 +272,7 @@ public abstract class TwoFlowerAuto extends OpMode {
             shooter.finishShooting();
             shooter.stop();
         }
-        if (flower != null && phase != Phase.INIT) flower.setPosition(RobotConfig.FLOWER_INTAKE_UP);
+        if (flower != null && phase != Phase.INIT) flower.setUp(true);
         if (poseMemory != null) poseMemory.finishAuto();
     }
 

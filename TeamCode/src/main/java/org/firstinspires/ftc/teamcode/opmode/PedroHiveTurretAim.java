@@ -33,7 +33,7 @@ public class PedroHiveTurretAim extends OpMode {
 
     private PinpointLocalizer localizer;
     private GoBildaPinpointDriver pinpoint;
-    private MecanumDrive drive;
+    protected MecanumDrive drive;
     private DcMotor turret;
     private int forwardTicks;
     private double ticksPerDegree;
@@ -146,7 +146,7 @@ public class PedroHiveTurretAim extends OpMode {
         if (!status.equals("Tracking") && !status.equals(HIVE_OUT_OF_RANGE)) {
             turret.setPower(0);
         }
-        drive.driveRobotCentric(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+        driveRobot(pose);
         telemetry.addData("Aim", status);
         telemetry.addData("Robot X / Y / heading (deg)", "%.1f / %.1f / %.1f",
                 pose.x(), pose.y(), Math.toDegrees(pose.heading()));
@@ -169,6 +169,10 @@ public class PedroHiveTurretAim extends OpMode {
             afterAimUpdate(pose, Double.NaN, Double.NaN);
         }
         telemetry.update();
+    }
+
+    protected void driveRobot(Pose pose) {
+        drive.driveRobotCentric(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
     }
 
     protected void afterAimUpdate(Pose pose, double targetAngle, double actualAngle) { }

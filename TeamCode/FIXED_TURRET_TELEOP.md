@@ -1,19 +1,20 @@
 # Fixed Turret Intake Shooter
 
 Select **Fixed Turret Intake Shooter** under TeleOp. INIT maps and configures
-hardware, initializes the IMU, resets yaw, and sets motor power to zero. It sends
+hardware, initializes the IMU, and sets motor power to zero. It sends
 no servo position/PWM commands, no nonzero motor power, and no turret position
 command. Turret reference capture and holding begin only after START.
 
-- **Left stick:** forward/back and strafe, relative to the robot.
+- **Left stick** moves the robot relative to the field. Point the front in the
+  desired forward direction before START. Turning leaves that direction fixed.
 - **Right stick X:** turn (right stick right turns clockwise).
 - Driving matches the current `StarterTeleOp` exactly: `forward = -left_stick_y`,
   `right = left_stick_x`, `clockwise = right_stick_x`, sent to
-  `MecanumDrive.driveRobotCentric(forward, right, clockwise)`. There is no custom
+  `MecanumDrive.driveFieldCentric(forward, right, clockwise)`. There is no custom
   slow mode or additional deadband/scaling. The shared drivetrain handles wheel
   mixing, normalization, motor directions and BRAKE behavior.
-- Like Starter TeleOp, it constructs `MecanumDrive` and resets IMU yaw. Both
-  happen during INIT. No Pinpoint pose reset is used.
+- Like Starter TeleOp, it resets the Control Hub IMU yaw at START and leaves
+  the Pinpoint field position unchanged.
 
 - **X:** toggle intake/transfer motor `intake` between **-1.0** and off.
 - **Y:** independently toggle shooter motor `shooter` between encoder velocity
@@ -39,8 +40,8 @@ mode does not change servo PWM endpoints, range scaling or direction. Adjust
 requires different endpoints. If direct commands still produce no physical
 motion, inspect the configured servo port, connection and power.
 
-This is a driving TeleOp using the same robot-centric drivetrain as Starter TeleOp. Turret
-"fixed" means fixed relative to the chassis, not a field-direction lock.
+This TeleOp uses the same field-centric drivetrain as Starter TeleOp. The turret
+stays fixed relative to the chassis.
 It does not use vision or command the hood. STOP brakes the drivetrain, zeros
 all three mechanism motor powers and commands the blocker closed after an active
 run. Cancelling INIT without pressing START leaves the blocker untouched. The -1 intake/shooter

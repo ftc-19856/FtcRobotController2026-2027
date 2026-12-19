@@ -32,6 +32,7 @@ import java.util.List;
 // assumed level and facing the robot's driving direction.
 @Autonomous(name = "Search Intake And Return", group = "Competition")
 public final class SearchIntakeAndReturn extends OpMode {
+    private FlowerIntake flower;
     private static final String TAG = "SearchIntakeAndReturn";
     private static final double LOG_INTERVAL_SECONDS = 0.25;
 
@@ -177,7 +178,7 @@ public final class SearchIntakeAndReturn extends OpMode {
 
     @Override
     public void init() {
-        FlowerIntake.raiseIfPresent(hardwareMap);
+        flower = FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         drive = new MecanumDrive(hardwareMap);
         odometry = new PinpointOdometry(hardwareMap);
@@ -195,6 +196,11 @@ public final class SearchIntakeAndReturn extends OpMode {
     }
 
     @Override
+    public void init_loop() {
+        flower.update();
+    }
+
+    @Override
     public void start() {
         insideTimer.reset();
         runTimer.reset();
@@ -204,6 +210,7 @@ public final class SearchIntakeAndReturn extends OpMode {
 
     @Override
     public void loop() {
+        flower.update();
         odometry.update();
         // The Pinpoint's forward axis reads negative when the robot drives forward, so flip
         // it into the drive's convention. Remove this if the forward pod direction is ever

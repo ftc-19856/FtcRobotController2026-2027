@@ -40,6 +40,7 @@ import java.util.function.DoubleSupplier;
  */
 @Autonomous(name = "Pedro Pollen Shoot And Park", group = "Competition")
 public class PedroPollenShootAndPark extends OpMode {
+    private FlowerIntake flower;
     public static final String AUTO_REVISION = "park-curve-vision-r4";
     public static final double COLLECTION_SECONDS = 25.0;
     public static final double PARK_SECONDS = 5.0;
@@ -182,7 +183,7 @@ public class PedroPollenShootAndPark extends OpMode {
 
     @Override
     public void init() {
-        FlowerIntake.raiseIfPresent(hardwareMap);
+        flower = FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         Scheduler.reset();
         // Pedro uses this setting when its drivetrain is stopped. Path-following
@@ -223,6 +224,7 @@ public class PedroPollenShootAndPark extends OpMode {
 
     @Override
     public void init_loop() {
+        flower.update();
         boolean loadUp = seekPollen() ? gamepad1.dpad_up : gamepad1.right_bumper;
         boolean loadDown = seekPollen() ? gamepad1.dpad_down : gamepad1.left_bumper;
         // Rising-edge controls prevent holding a button from changing the count repeatedly.
@@ -287,6 +289,7 @@ public class PedroPollenShootAndPark extends OpMode {
 
     @Override
     public void loop() {
+        flower.update();
         if (seekPollen()) {
             readColor();
             int previousCount = pollenCounter.count();

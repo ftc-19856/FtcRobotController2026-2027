@@ -12,6 +12,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 @Autonomous(name = "Select Left or Right Strafe", group = "Competition")
 public final class SelectStrafeAuto extends OpMode {
+    private FlowerIntake flower;
     private static final double STRAFE_INCHES = 12;
     private static final double TIMEOUT_SECONDS = 5;
 
@@ -32,7 +33,7 @@ public final class SelectStrafeAuto extends OpMode {
 
     @Override
     public void init() {
-        FlowerIntake.raiseIfPresent(hardwareMap);
+        flower = FlowerIntake.raiseIfPresent(hardwareMap);
         follower = Constants.create(hardwareMap);
         follower.holdEnd.set(true);
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, Constants.localizerConfig.name.get());
@@ -44,6 +45,7 @@ public final class SelectStrafeAuto extends OpMode {
 
     @Override
     public void init_loop() {
+        flower.update();
         if (gamepad1.dpad_left != gamepad1.dpad_right) {
             selected = gamepad1.dpad_left ? Direction.LEFT : Direction.RIGHT;
         }
@@ -73,6 +75,7 @@ public final class SelectStrafeAuto extends OpMode {
 
     @Override
     public void loop() {
+        flower.update();
         if (driving) {
             follower.update();
             if (!poseReady(follower.pose())) finish("Pinpoint pose unavailable.");

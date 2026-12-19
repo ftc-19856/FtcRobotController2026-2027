@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.localization.PinpointOdometry;
 
 @Autonomous(name = "Intake And Return", group = "Competition")
 public final class IntakeAndReturn extends OpMode {
+    private FlowerIntake flower;
     // Pinpoint field coordinates measured from the initialized starting pose.
     private static final double BALL_FORWARD_INCHES = -52.2552;
     private static final double BALL_RIGHT_INCHES = 54.5694;
@@ -38,13 +39,18 @@ public final class IntakeAndReturn extends OpMode {
 
     @Override
     public void init() {
-        FlowerIntake.raiseIfPresent(hardwareMap);
+        flower = FlowerIntake.raiseIfPresent(hardwareMap);
         drive = new MecanumDrive(hardwareMap);
         odometry = new PinpointOdometry(hardwareMap);
         intake = hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR);
         intake.setPower(0);
         telemetry.addLine("Initialized; keep still while the Pinpoint IMU calibrates");
         telemetry.update();
+    }
+
+    @Override
+    public void init_loop() {
+        flower.update();
     }
 
     @Override
@@ -55,6 +61,7 @@ public final class IntakeAndReturn extends OpMode {
 
     @Override
     public void loop() {
+        flower.update();
         odometry.update();
         double forward = odometry.getForwardInches();
         double right = odometry.getRightInches();

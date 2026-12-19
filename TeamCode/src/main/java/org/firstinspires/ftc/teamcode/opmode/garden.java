@@ -32,6 +32,7 @@ import java.util.function.DoubleSupplier;
  */
 @Autonomous(name = "garden", group = "Competition")
 public final class garden extends OpMode {
+    private FlowerIntake flower;
     public static final double COLLECTION_SECONDS = 20.0;
     public static final double PARK_SECONDS = 10.0;
     public static final int STARTING_POLLEN = 4;
@@ -136,7 +137,7 @@ public final class garden extends OpMode {
 
     @Override
     public void init() {
-        FlowerIntake.raiseIfPresent(hardwareMap);
+        flower = FlowerIntake.raiseIfPresent(hardwareMap);
         Scheduler.reset();
         // Pedro uses this setting when its drivetrain is stopped. Path-following
         // powers and Foresight tuning remain unchanged.
@@ -166,6 +167,7 @@ public final class garden extends OpMode {
 
     @Override
     public void init_loop() {
+        flower.update();
         // Rising-edge controls prevent holding a button from changing the count repeatedly.
         if (gamepad1.dpad_up && !previousLoadUp && !gamepad1.dpad_down) {
             heldPollen = Math.min(POLLEN_CAPACITY, heldPollen + 1);
@@ -212,6 +214,7 @@ public final class garden extends OpMode {
 
     @Override
     public void loop() {
+        flower.update();
         Pose pose = follower.pose();
         // The global cutoff also covers delayed scheduling or a stalled command.
         if (!Double.isFinite(pose.x()) || !Double.isFinite(pose.y())

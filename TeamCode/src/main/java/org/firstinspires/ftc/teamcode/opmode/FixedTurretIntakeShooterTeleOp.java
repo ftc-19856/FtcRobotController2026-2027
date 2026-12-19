@@ -16,7 +16,7 @@ import org.firstinspires.ftc.teamcode.drive.MecanumDrive.WheelPowers;
 import org.firstinspires.ftc.teamcode.util.Toggle;
 import org.firstinspires.ftc.teamcode.util.ShooterVelocity;
 
-/** Robot-centric driving with toggleable intake/shooter and a fixed turret. */
+/** Field-centric driving with toggleable intake/shooter and a fixed turret. */
 @TeleOp(name = "Fixed Turret Intake Shooter", group = "Competition")
 public final class FixedTurretIntakeShooterTeleOp extends OpMode {
     public static final double INTAKE_POWER = -1.0;
@@ -38,7 +38,6 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
         running = false;
         // Prepare hardware during INIT; only zero motor power is commanded.
         drive = new MecanumDrive(hardwareMap);
-        drive.resetYaw();
         intake = hardwareMap.get(DcMotor.class, RobotConfig.INTAKE_MOTOR);
         shooter = new ShooterVelocity(hardwareMap.get(DcMotorEx.class, RobotConfig.SHOOTER_MOTOR));
         turret = hardwareMap.get(DcMotor.class, RobotConfig.TURRET_MOTOR);
@@ -51,13 +50,14 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        telemetry.addLine("Ready. Mechanisms remain still until START.");
+        telemetry.addLine("Field-centric drive. Face forward before START.");
         telemetry.addLine("X: intake toggle | Y: shooter toggle | Hold A: ready to shoot");
         telemetry.update();
     }
 
     @Override
     public void start() {
+        drive.resetYaw();
         // Sample buttons and the turret position at START, not during INIT.
         intakeToggle = new Toggle(false, gamepad1.x);
         shooterToggle = new Toggle(false, gamepad1.y);
@@ -75,7 +75,7 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
         double forward = -gamepad1.left_stick_y;
         double right = gamepad1.left_stick_x;
         double clockwise = gamepad1.right_stick_x;
-        WheelPowers powers = drive.driveRobotCentric(forward, right, clockwise);
+        WheelPowers powers = drive.driveFieldCentric(forward, right, clockwise);
         intakeToggle.update(gamepad1.x);
         shooterToggle.update(gamepad1.y);
         intake.setPower(intakeToggle.get() ? INTAKE_POWER : 0);
