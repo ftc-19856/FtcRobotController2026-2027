@@ -1,0 +1,92 @@
+package org.firstinspires.ftc.teamcode.opmode;
+
+import static org.firstinspires.ftc.teamcode.opmode.FlowerPickup.Result.*;
+import static org.junit.Assert.*;
+
+import com.pedropathing.math.Pose;
+
+import org.firstinspires.ftc.teamcode.pedro.BlueAlliancePaths;
+import org.firstinspires.ftc.teamcode.pedro.RedAlliancePaths;
+import org.junit.Test;
+
+import java.util.List;
+
+public class TwoFlowerAutoTest {
+    private static Pose forward(Pose from, double inches) {
+        return new Pose(from.x() + inches * Math.cos(from.heading()),
+                from.y() + inches * Math.sin(from.heading()), from.heading());
+    }
+
+    @Test public void bothShotsPointStraightAtTheCorrectCellFromCalibratedRange() {
+        for (boolean blue : new boolean[]{true, false}) {
+            Pose first = TwoFlowerAuto.firstShot(blue);
+            Pose other = TwoFlowerAuto.tippedPose(blue);
+            double distance = Math.hypot(37, 4);
+            Pose target = forward(first, distance);
+            assertEquals(blue ? 83 : 57, target.x(), 1e-6);
+            assertEquals(blue ? 83 : 57, target.y(), 1e-6);
+            Pose tipped = forward(other, distance);
+            assertEquals(target.x(), tipped.x(), 1e-6);
+            assertEquals(blue ? 55 : 83, tipped.y(), 1e-6);
+        }
+    }
+
+    @Test public void routesClearTheHiveAndBothApproachesFaceTheFlowers() {
+        for (boolean blue : new boolean[]{true, false}) {
+            HiveSideMap map = new HiveSideMap(blue);
+            Pose first = FlowerPickup.approach(blue, 0);
+            Pose second = FlowerPickup.approach(blue, 1);
+            assertTrue(map.canTurnAt(first));
+            assertTrue(map.canTurnAt(second));
+            Pose firstContact = forward(first, 8);
+            Pose secondContact = forward(second, 8);
+            assertEquals(blue ? 128 : 16, firstContact.x(), 1e-6);
+            assertEquals(blue ? 96 : 48, firstContact.y(), 1e-6);
+            assertEquals(blue ? 96 : 48, secondContact.x(), 1e-6);
+            assertEquals(blue ? 16 : 128, secondContact.y(), 1e-6);
+            Pose shot = TwoFlowerAuto.tippedPose(blue);
+            Pose park = blue ? new BlueAlliancePaths().park : new RedAlliancePaths().park;
+            Pose[] stops = {TwoFlowerAuto.firstShot(blue),
+                    first, firstContact, first, shot, second, secondContact, second, shot, park};
+            for (int i = 1; i < stops.length; i++) {
+                List<Pose> points = map.route(stops[i - 1], stops[i]);
+                assertNotNull(points);
+                for (int j = 1; j < points.size(); j++) {
+                    assertTrue(map.segmentAllowed(points.get(j - 1), points.get(j)));
+                }
+            }
+        }
+    }
+
+    @Test public void detectsSustainedStallWithSmallOdometryNoiseOnEveryApproach() {
+        for (boolean blue : new boolean[]{true, false}) {
+            for (int index = 0; index < 2; index++) {
+                Pose start = FlowerPickup.approach(blue, index);
+                FlowerPickup pickup = new FlowerPickup(start, start, 3);
+                assertEquals(MOVING, pickup.update(start, 3.3));
+                assertEquals(MOVING, pickup.update(forward(start, 5.5), 3.7));
+                assertEquals(MOVING, pickup.update(forward(start, 6.8), 3.9));
+                assertEquals(MOVING, pickup.update(forward(start, 6.82), 4.0));
+                assertEquals(CONTACT, pickup.update(forward(start, 6.77), 4.1));
+            }
+        }
+    }
+
+    @Test public void startupDelayAndAnEarlyObstructionDoNotTriggerAWiggle() {
+        Pose start = FlowerPickup.approach(true, 0);
+        FlowerPickup pickup = new FlowerPickup(start, start, 0);
+        assertEquals(MOVING, pickup.update(start, 0.5));
+        assertEquals(MOVING, pickup.update(forward(start, 2), 0.8));
+        assertEquals(MOVING, pickup.update(forward(start, 2), 1.4));
+        assertEquals(TIMEOUT, pickup.update(forward(start, 2), 2.1));
+    }
+
+    @Test public void missedFlowerStopsAtTravelLimitEvenWhenStillMoving() {
+        Pose start = FlowerPickup.approach(false, 1);
+        FlowerPickup pickup = new FlowerPickup(start, start, 0);
+        for (int i = 1; i <= 9; i++) {
+            assertEquals(MOVING, pickup.update(forward(start, i), i * 0.1));
+        }
+        assertEquals(LIMIT, pickup.update(forward(start, 10.1), 1.1));
+    }
+}

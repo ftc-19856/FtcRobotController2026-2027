@@ -15,8 +15,6 @@ import org.firstinspires.ftc.teamcode.util.Toggle;
 
 abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     private static final double FULL_SPEED_TICKS_PER_SECOND = TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND;
-    private static final double FLOWER_INTAKE_DOWN = 0.0;
-    private static final double FLOWER_INTAKE_UP = 1.0;
     private static final float FLOWER_INTAKE_TRIGGER_THRESHOLD = 0.5f;
 
     private final String alliance;
@@ -96,7 +94,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         super.start();
         intakeToggle = new Toggle(false, gamepad1.x);
         flowerIntakeToggle = new Toggle(true, flowerIntakeTriggerPressed());
-        if (flowerIntake != null) flowerIntake.setPosition(FLOWER_INTAKE_UP);
+        if (flowerIntake != null) flowerIntake.setPosition(RobotConfig.FLOWER_INTAKE_UP);
         shootingToggle = new Toggle(false, gamepad1.y);
         secondHive = new Toggle(false, gamepad1.b);
         flywheelControl = new TuningFlywheelControl(FULL_SPEED_TICKS_PER_SECOND);
@@ -136,7 +134,8 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         flowerIntakeToggle.update(flowerIntakeTriggerPressed());
         boolean flowerIsUp = flowerIntakeToggle.get();
         if (flowerIntake != null && flowerIsUp != flowerWasUp) {
-            flowerIntake.setPosition(flowerIsUp ? FLOWER_INTAKE_UP : FLOWER_INTAKE_DOWN);
+            flowerIntake.setPosition(flowerIsUp
+                    ? RobotConfig.FLOWER_INTAKE_UP : RobotConfig.FLOWER_INTAKE_DOWN);
         }
         double intakePower = FixedTurretIntakeShooterTeleOp.INTAKE_POWER;
         if (gamepad1.left_bumper) {

@@ -15,6 +15,8 @@ public final class RobotConfig {
     public static final String TRANSFER_COLOR_SENSOR = "transferColor";
     public static final String BLOCKER_SERVO = "blocker";
     public static final String FLOWER_INTAKE_SERVO = "FlowerIntake";
+    public static final double FLOWER_INTAKE_DOWN = 0.0;
+    public static final double FLOWER_INTAKE_UP = 1.0;
     public static final String SHOOTER_SIZE_SERVO = "shooterSize";
     public static final String IMU = "imu";
     public static final String PINPOINT = "pinpoint";
