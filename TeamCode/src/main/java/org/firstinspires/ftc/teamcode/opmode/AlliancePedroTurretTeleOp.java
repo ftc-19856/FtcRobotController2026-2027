@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmode;
 
+import android.util.Log;
+
 import com.pedropathing.math.Pose;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
@@ -28,6 +30,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     private DcMotor intake;
     private DcMotorEx flywheel;
     private Servo blocker;
+    private boolean blockerOpen;
     private Servo flowerIntake;
     private Toggle intakeToggle;
     private Toggle flowerIntakeToggle;
@@ -169,8 +172,6 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         } else {
             intake.setPower(intakeToggle.get() ? intakePower : 0);
         }
-        setBlocker(gamepad1.a);
-
         int speedChangePercent = (gamepad1.dpad_up && !previousSpeedButtons.dpad_up ? 5 : 0)
                 - (gamepad1.dpad_down && !previousSpeedButtons.dpad_down ? 5 : 0)
                 + (gamepad1.dpad_right && !previousSpeedButtons.dpad_right ? 1 : 0)
@@ -187,9 +188,19 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
                 ? shooterSpeedTarget(baseSpeed + speedTrim, FULL_SPEED_TICKS_PER_SECOND) : 0;
         double encoderSpeed = flywheel.getVelocity();
         double now = getRuntime();
-        flywheel.setPower(-flywheelControl.power(targetSpeed, encoderSpeed, now - previousSpeedUpdate));
+        double power = flywheelControl.power(targetSpeed, encoderSpeed, now - previousSpeedUpdate);
+        flywheel.setPower(-power);
         previousSpeedUpdate = now;
 
+        boolean requested = gamepad1.a;
+        boolean open = shouldOpenBlocker(requested, blockerOpen, targetSpeed, encoderSpeed);
+        if (open && !blockerOpen) {
+            Log.i("TeleOpShooter", String.format(java.util.Locale.US,
+                    "%s open, hive %.0f/%.0f, distance %.1f in, target %.0f, actual %.0f ticks/s, power %.3f",
+                    alliance, hiveX(), hiveY(), distance, targetSpeed, Math.abs(encoderSpeed), power));
+        }
+        setBlocker(open);
+        telemetry.addData("Blocker", open ? "Open" : requested ? "Waiting for wheel speed, hold A" : "Closed");
         telemetry.addData("Start pose source", hasFieldPose() ? poseSource : "Pose unavailable");
         telemetry.addData("Hive X / Y", "%.0f / %.0f", hiveX(), hiveY());
         telemetry.addData("Hive distance (in)", Double.isFinite(distance)
@@ -206,7 +217,16 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         telemetry.addLine("D-pad up/down: shooter trim +/-5 points. Left/right: +/-1 point.");
     }
 
+    static boolean shouldOpenBlocker(boolean requested, boolean alreadyOpen, double target, double actual) {
+        // Releasing A cancels a pending feed. Once open, don't cycle the servo mid-batch.
+        if (!requested) return false;
+        if (alreadyOpen || target == 0) return true;
+        return Double.isFinite(target) && Double.isFinite(actual)
+                && !TuningFlywheelControl.tooFast(target, actual);
+    }
+
     private void setBlocker(boolean open) {
+        blockerOpen = open;
         blocker.setPosition(open ? ShooterSize.blockerOpenPosition()
                 : ShooterSize.blockerBlockedPosition(nectarSelected()));
         if (blocker instanceof ServoImplEx) ((ServoImplEx) blocker).setPwmEnable();

@@ -72,11 +72,58 @@ public class TuningFlywheelControlTest {
         assertEquals(accelerating, control.power(1400, 1200, 0.02), 1e-9);
     }
 
-    @Test public void belowTargetAfterTimeoutCanStillBuildCorrection() {
+    @Test public void speedPlateauBelowTargetCanStillBuildCorrection() {
         TuningFlywheelControl control = TuningFlywheelControl.forTeleOp(2300);
         double initial = control.power(1400, 1250, 0.02);
         for (int i = 0; i < 55; i++) control.power(1400, 1250, 0.02);
         assertTrue(control.power(1400, 1250, 0.02) > initial);
+    }
+
+    @Test public void slowMeasuredSpinUpDoesNotAccumulateExtraPower() {
+        TuningFlywheelControl control = TuningFlywheelControl.forTeleOp(2300);
+        // The Hub took about 2.5 s to reach 1463 ticks/s with the preloads.
+        for (int i = 0; i < 120; i++) {
+            int speed = 20 * Math.round(i * 11.5f / 20);
+            double fresh = TuningFlywheelControl.forTeleOp(2300).power(1463, speed, .02);
+            assertEquals(fresh, control.power(1463, -speed, .02), 1e-9);
+        }
+    }
+
+    @Test public void approachingHiveClearsExtraPowerEvenWithSmallTargetSteps() {
+        TuningFlywheelControl control = TuningFlywheelControl.forTeleOp(2300);
+        for (int i = 0; i < 80; i++) control.power(1463, 1430, .02);
+        assertTrue(control.power(1463, 1463, .02) > 1463.0 / 2300);
+        for (int target = 1453; target >= 1393; target -= 10) control.power(target, 1463, .02);
+        assertEquals(TuningFlywheelControl.forTeleOp(2300).power(1383, 1463, .02),
+                control.power(1383, 1463, .02), 1e-9);
+    }
+
+    @Test public void measuredApproachesSettleBeforeFeedWithOrWithoutHiveSwitch() {
+        for (boolean switchHive : new boolean[]{true, false}) {
+            // Blue TeleOp on Dec 19. Times from Y press, speeds in encoder ticks per second.
+            checkApproach(2.5, 4.4, 1321, 3.58, 3.82, 1495, 5.83, switchHive);
+            checkApproach(2.0, 3.7, 1288, 3.70, 4.63, 1405, 6.38, switchHive);
+        }
+    }
+
+    private static void checkApproach(double approachStart, double approachEnd, double endTarget,
+                                      double b1, double b2, double alternate, double feed, boolean switchHive) {
+        for (double freeSpeed : new double[]{2100, 2300, 2500}) {
+            TuningFlywheelControl control = TuningFlywheelControl.forTeleOp(2300);
+            double speed = 0;
+            for (int i = 0; i * .02 < feed; i++) {
+                double t = i * .02;
+                double progress = Math.max(0, Math.min(1, (t - approachStart) / (approachEnd - approachStart)));
+                double target = switchHive && t >= b1 && t < b2
+                        ? alternate : 1463 + (endTarget - 1463) * progress;
+                double encoder = -20 * Math.round(speed / 20);
+                double power = control.power(target, encoder, .02);
+                assertTrue(power >= 0 && power <= 1);
+                // Approximate the slow flywheel and the 20 ticks/s encoder resolution.
+                speed += (freeSpeed * power - speed) * .02 / 2.7;
+            }
+            assertEquals(endTarget, speed, endTarget * .03);
+        }
     }
 
     private double settle(TuningFlywheelControl control, double target, double speed) {

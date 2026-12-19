@@ -4,29 +4,38 @@ package org.firstinspires.ftc.teamcode.opmode;
 final class TuningFlywheelControl {
     static final double FULL_SPEED_TICKS_PER_SECOND = 2300;
     private static final double NECTAR_SPEED_MULTIPLIER = 1.25;
-    private static final double PROPORTIONAL_GAIN = 0.7;
+    private static final double AUTO_PROPORTIONAL_GAIN = 0.7;
+    private static final double TELEOP_PROPORTIONAL_GAIN = 4.0;
     private static final double INTEGRAL_GAIN = 1.2;
-    private static final double SPIN_UP_TOLERANCE = 0.03;
-    private static final double TELEOP_SPIN_UP_SECONDS = 1.0;
+    private static final double SPEED_TOLERANCE = 0.03;
+    // Two encoder velocity steps on the Hub. Ignore single-step jitter at steady speed.
+    private static final double SPEED_CHANGE_TICKS_PER_SECOND = 40;
+    private static final double STEADY_SECONDS = 0.6;
 
     private final double fullSpeed;
-    private final double spinUpSeconds;
-    private double remainingSpinUp;
+    private final boolean teleOp;
+    private boolean settling;
+    private double referenceSpeed;
+    private double steadySeconds;
     private double previousTarget;
     private double integral;
 
     TuningFlywheelControl(double fullSpeed) {
         // Keep the autonomous controller's existing, field-tuned response.
-        this(fullSpeed, 0);
+        this(fullSpeed, false);
     }
 
     static TuningFlywheelControl forTeleOp(double fullSpeed) {
-        return new TuningFlywheelControl(fullSpeed, TELEOP_SPIN_UP_SECONDS);
+        return new TuningFlywheelControl(fullSpeed, true);
     }
 
-    private TuningFlywheelControl(double fullSpeed, double spinUpSeconds) {
+    private TuningFlywheelControl(double fullSpeed, boolean teleOp) {
         this.fullSpeed = fullSpeed;
-        this.spinUpSeconds = spinUpSeconds;
+        this.teleOp = teleOp;
+    }
+
+    static boolean tooFast(double target, double actual) {
+        return target > 0 && Math.abs(actual) > target * (1 + SPEED_TOLERANCE);
     }
 
     static double targetForMode(double pollenTarget, boolean nectar, double fullSpeed) {
@@ -46,27 +55,37 @@ final class TuningFlywheelControl {
         if (!(target > 0) || !Double.isFinite(target) || !Double.isFinite(actual)) {
             integral = 0;
             previousTarget = 0;
-            remainingSpinUp = 0;
+            settling = false;
             return 0;
         }
-        // Retain accumulated correction as a moving robot makes small target changes.
-        if (previousTarget == 0 || Math.abs(target - previousTarget) > fullSpeed * 0.01) {
+        double speed = Math.abs(actual);
+        // A series of small distance changes can lower the target by hundreds of ticks/s.
+        // Drop leftover acceleration power even when no single change is a large step.
+        if (previousTarget == 0 || Math.abs(target - previousTarget) > fullSpeed * 0.01
+                || (teleOp && integral > 0 && tooFast(target, speed))) {
             integral = 0;
-            remainingSpinUp = spinUpSeconds;
+            settling = teleOp;
+            referenceSpeed = speed;
+            steadySeconds = 0;
         }
         previousTarget = target;
-        double speedError = target - Math.abs(actual);
+        double speedError = target - speed;
         double error = speedError / fullSpeed;
-        double base = target / fullSpeed + PROPORTIONAL_GAIN * error;
+        double gain = teleOp ? TELEOP_PROPORTIONAL_GAIN : AUTO_PROPORTIONAL_GAIN;
+        double base = target / fullSpeed + gain * error;
         double dt = Double.isFinite(seconds) ? Math.max(0, Math.min(0.1, seconds)) : 0;
-        // During acceleration use feedforward and proportional feedback only. Once near
-        // speed, keep integral feedback active through ball impacts. The timeout lets a
-        // weaker battery get correction even if proportional feedback alone falls short.
-        if (remainingSpinUp > 0 && Math.abs(speedError) > target * SPIN_UP_TOLERANCE) {
-            remainingSpinUp -= dt;
-            return Math.max(0, Math.min(1, base));
+        // The wheel was still accelerating after two seconds on the Hub. Start integrating
+        // only near the target or once speed has plateaued (e.g. with a weak battery).
+        if (settling && Math.abs(speedError) > target * SPEED_TOLERANCE) {
+            if (Math.abs(speed - referenceSpeed) >= SPEED_CHANGE_TICKS_PER_SECOND) {
+                referenceSpeed = speed;
+                steadySeconds = 0;
+            } else {
+                steadySeconds += dt;
+            }
+            if (steadySeconds < STEADY_SECONDS) return Math.max(0, Math.min(1, base));
         }
-        remainingSpinUp = 0;
+        settling = false;
         double nextIntegral = integral + INTEGRAL_GAIN * error * dt;
         double candidate = base + nextIntegral;
         // Stop accumulating error when the motor cannot apply any more correction.
