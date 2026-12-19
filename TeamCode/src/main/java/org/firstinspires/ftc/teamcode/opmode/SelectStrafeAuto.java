@@ -32,6 +32,7 @@ public final class SelectStrafeAuto extends OpMode {
 
     @Override
     public void init() {
+        FlowerIntake.raiseIfPresent(hardwareMap);
         follower = Constants.create(hardwareMap);
         follower.holdEnd.set(true);
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, Constants.localizerConfig.name.get());

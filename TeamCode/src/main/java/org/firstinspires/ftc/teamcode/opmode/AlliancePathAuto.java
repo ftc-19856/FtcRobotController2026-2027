@@ -18,7 +18,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.pedro.AllianceAutonomousPaths;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-/** Drive to shooting position, pause, then park. No vision or mechanism commands. */
+/** Drive to shooting position, pause, then park. No vision or shooting. */
 public abstract class AlliancePathAuto extends OpMode {
     public static final double SHOOT_WAIT_MS = 3000;
     private static final double AUTO_LIMIT_SECONDS = 30;
@@ -32,6 +32,7 @@ public abstract class AlliancePathAuto extends OpMode {
 
     @Override
     public final void init() {
+        FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         Scheduler.reset();
         route = createPaths();

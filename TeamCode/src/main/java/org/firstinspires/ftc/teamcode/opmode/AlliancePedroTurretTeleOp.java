@@ -49,6 +49,9 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     @Override
     public void init() {
+        // Release any hold left by autonomous. Only START may command a position.
+        flowerIntake = hardwareMap.tryGet(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO);
+        if (flowerIntake instanceof ServoImplEx) ((ServoImplEx) flowerIntake).setPwmDisable();
         super.init();
         useAutoStart = false;
         started = false;
@@ -62,7 +65,6 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         blocker = hardwareMap.get(Servo.class, RobotConfig.BLOCKER_SERVO);
-        flowerIntake = hardwareMap.tryGet(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO);
     }
 
     @Override
@@ -94,7 +96,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         super.start();
         intakeToggle = new Toggle(false, gamepad1.x);
         flowerIntakeToggle = new Toggle(true, flowerIntakeTriggerPressed());
-        if (flowerIntake != null) flowerIntake.setPosition(RobotConfig.FLOWER_INTAKE_UP);
+        if (flowerIntake != null) FlowerIntake.raise(flowerIntake);
         shootingToggle = new Toggle(false, gamepad1.y);
         secondHive = new Toggle(false, gamepad1.b);
         flywheelControl = new TuningFlywheelControl(FULL_SPEED_TICKS_PER_SECOND);

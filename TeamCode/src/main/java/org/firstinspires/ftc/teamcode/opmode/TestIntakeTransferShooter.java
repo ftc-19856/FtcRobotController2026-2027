@@ -11,6 +11,7 @@ public class TestIntakeTransferShooter extends OpMode {
 
     @Override
     public void init() {
+        FlowerIntake.raiseIfPresent(hardwareMap);
         i = hardwareMap.get(DcMotor.class, "intake");
         s = hardwareMap.get(DcMotor.class, "shooter");
 

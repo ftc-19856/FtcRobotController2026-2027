@@ -38,6 +38,7 @@ public final class IntakeAndReturn extends OpMode {
 
     @Override
     public void init() {
+        FlowerIntake.raiseIfPresent(hardwareMap);
         drive = new MecanumDrive(hardwareMap);
         odometry = new PinpointOdometry(hardwareMap);
         intake = hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR);

@@ -194,6 +194,7 @@ public abstract class HiveGardenAuto extends OpMode {
 
     @Override
     public final void init() {
+        FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         Scheduler.reset();
         Constants.drivetrainConfig.manualBrakeMode.set(true);
@@ -255,7 +256,7 @@ public abstract class HiveGardenAuto extends OpMode {
         follower.setPose(route.start);
         timer.reset();
         shooter.start(!isBlue(), trimPoints * TICKS_PER_POINT);
-        // Pollen opening, set after START like the TeleOps (nothing moves during INIT).
+        // Pollen opening, set after START like the TeleOps.
         shooterSize.set(false);
         keptPollen = false;
         Command scoring = withCleanup(sequential(

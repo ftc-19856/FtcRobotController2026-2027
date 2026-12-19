@@ -177,6 +177,7 @@ public final class SearchIntakeAndReturn extends OpMode {
 
     @Override
     public void init() {
+        FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         drive = new MecanumDrive(hardwareMap);
         odometry = new PinpointOdometry(hardwareMap);

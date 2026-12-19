@@ -135,6 +135,7 @@ public final class garden extends OpMode {
 
     @Override
     public void init() {
+        FlowerIntake.raiseIfPresent(hardwareMap);
         Scheduler.reset();
         // Pedro uses this setting when its drivetrain is stopped. Path-following
         // powers and Foresight tuning remain unchanged.

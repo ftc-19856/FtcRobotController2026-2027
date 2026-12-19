@@ -181,6 +181,7 @@ public class PedroPollenShootAndPark extends OpMode {
 
     @Override
     public void init() {
+        FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         Scheduler.reset();
         // Pedro uses this setting when its drivetrain is stopped. Path-following

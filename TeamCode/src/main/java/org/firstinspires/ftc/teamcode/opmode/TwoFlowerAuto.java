@@ -56,6 +56,8 @@ public abstract class TwoFlowerAuto extends OpMode {
     }
 
     @Override public final void init() {
+        flower = hardwareMap.get(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO);
+        FlowerIntake.raise(flower);
         map = new HiveSideMap(isBlue());
         start = firstShot(isBlue());
         tipped = tippedPose(isBlue());
@@ -67,7 +69,6 @@ public abstract class TwoFlowerAuto extends OpMode {
         follower.holdEnd.set(true);
         follower.setPose(start);
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, RobotConfig.PINPOINT);
-        flower = hardwareMap.get(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO);
         intake = hardwareMap.get(DcMotor.class, RobotConfig.INTAKE_MOTOR);
         intake.setPower(0);
         intake.setDirection(DcMotorSimple.Direction.REVERSE);
