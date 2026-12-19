@@ -31,7 +31,10 @@ In `Starter TeleOp`, the left stick translates, the right stick X axis turns,
 and A toggles the optional intake motor.
 
 In Blue and Red Pedro Turret, the flower servo stays unpowered during INIT.
-At START it commands down and raises in eight steps. RT can interrupt the lift.
+At START it commands the midpoint (0.50) for 0.30 seconds, then up (1.00),
+as in autonomous INIT. RT moves through the same midpoint on the way down
+or up. The Driver Station's **Flower command** and the `TeleOpFlower` log
+show the requested position. The servo does not report the arm's actual angle.
 Hold A to feed in either Pedro Turret or Fixed Turret. The blocker opens once
 the wheel stays within 3% of its active target for 80 ms. It closes if the
 wheel leaves that range, the shooter turns off, or you release A. Keep holding

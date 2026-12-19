@@ -33,32 +33,55 @@ public class FlowerIntakeTest {
         assertEquals(Arrays.asList(0.5, 1.0, 0.0, 1.0), positions);
     }
 
-    @Test public void teleOpStartsDownAndNeverSkipsAStepEvenAfterALongLoop() {
-        List<Double> positions = new ArrayList<>();
-        FlowerIntake flower = FlowerIntake.startTeleOp(recordPositions(positions));
-        assertTrue(flower.raising());
-        flower.advance(0.09);
-        assertEquals(Arrays.asList(0.0), positions);
-        for (int i = 0; i < 8; i++) flower.advance(i == 2 ? 2.0 : 0.10);
-        assertEquals(Arrays.asList(0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0), positions);
-        assertFalse(flower.raising());
-        flower.advance(1);
-        assertEquals(9, positions.size());
-        flower.setUp(false);
-        assertEquals(0, positions.get(9), 0);
+    @Test public void teleOpMatchesAutoStartupWithoutAFullDownCommand() {
+        List<Double> telePositions = new ArrayList<>();
+        List<Double> autoPositions = new ArrayList<>();
+        FlowerIntake tele = FlowerIntake.startTeleOp(recordPositions(telePositions));
+        FlowerIntake auto = new FlowerIntake(recordPositions(autoPositions));
+        assertTrue(tele.moving());
+        assertEquals(0.5, tele.commandedPosition(), 0);
+        tele.advance(0.29);
+        auto.advance(0.29);
+        assertEquals(Arrays.asList(0.5), telePositions);
+        tele.advance(0.30);
+        auto.advance(0.30);
+        tele.advance(2);
+        assertEquals(Arrays.asList(0.5, 1.0), telePositions);
+        assertEquals(autoPositions, telePositions);
+        assertEquals(1.0, tele.commandedPosition(), 0);
+        assertFalse(tele.moving());
     }
 
-    @Test public void earlyTriggerReversesThenResumesTheInitialLift() {
+    @Test public void teleOpRoutesBothTriggerDirectionsThroughTheMiddle() {
         List<Double> positions = new ArrayList<>();
         FlowerIntake flower = FlowerIntake.startTeleOp(recordPositions(positions));
-        flower.advance(0.10);
-        flower.advance(0.10);
+        flower.advance(0.3);
         flower.setUp(false);
-        flower.advance(0.10);
-        flower.advance(0.10);
-        flower.advance(0.10);
+        flower.setUp(false);
+        flower.advance(0.29);
+        assertEquals(Arrays.asList(0.5, 1.0, 0.5), positions);
+        flower.advance(0.3);
         flower.setUp(true);
-        flower.advance(0.10);
-        assertEquals(Arrays.asList(0.0, 0.125, 0.25, 0.125, 0.0, 0.125), positions);
+        flower.advance(1);
+        assertEquals(Arrays.asList(0.5, 1.0, 0.5, 0.0, 0.5, 1.0), positions);
+    }
+
+    @Test public void latestTriggerSelectionWinsDuringTheMidpointWait() {
+        List<Double> positions = new ArrayList<>();
+        FlowerIntake flower = FlowerIntake.startTeleOp(recordPositions(positions));
+        flower.setUp(false);
+        flower.advance(0.3);
+        flower.setUp(true);
+        flower.setUp(false);
+        flower.advance(0.3);
+        assertEquals(Arrays.asList(0.5, 0.0, 0.5, 0.0), positions);
+    }
+
+    @Test public void missingOptionalServoSendsNoCommands() {
+        FlowerIntake flower = FlowerIntake.startTeleOp(null);
+        flower.setUp(false);
+        flower.update();
+        assertFalse(flower.moving());
+        assertTrue(Double.isNaN(flower.commandedPosition()));
     }
 }

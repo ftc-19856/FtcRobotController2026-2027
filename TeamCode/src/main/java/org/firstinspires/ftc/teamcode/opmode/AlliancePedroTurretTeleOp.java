@@ -127,6 +127,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     @Override
     public void start() {
         flowerIntake = FlowerIntake.startTeleOp(flowerServo);
+        logFlowerCommand();
         super.start();
         drive.resetYaw();
         imuOffset = 0;
@@ -182,6 +183,12 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         return gamepad1.right_trigger > FLOWER_INTAKE_TRIGGER_THRESHOLD;
     }
 
+    private void logFlowerCommand() {
+        if (flowerServo != null) {
+            Log.i("TeleOpFlower", alliance + " command " + flowerIntake.commandedPosition());
+        }
+    }
+
     @Override
     protected final double hiveX() { return targetX; }
 
@@ -196,8 +203,10 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         intakeToggle.update(gamepad1.x);
         flowerIntakeToggle.update(flowerIntakeTriggerPressed());
         boolean flowerIsUp = flowerIntakeToggle.get();
+        double previousCommand = flowerIntake.commandedPosition();
         flowerIntake.setUp(flowerIsUp);
         flowerIntake.update();
+        if (flowerServo != null && previousCommand != flowerIntake.commandedPosition()) logFlowerCommand();
         double intakePower = FixedTurretIntakeShooterTeleOp.INTAKE_POWER;
         if (gamepad1.left_bumper) {
             intake.setPower(-intakePower);
@@ -240,9 +249,13 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         telemetry.addData("Shooter target / actual (ticks/s)", "%.0f / %.0f", targetSpeed, Math.abs(encoderSpeed));
         telemetry.addData("Shooter base / trim (ticks/s)", "%.0f / %+.0f", baseSpeed, speedTrim);
         telemetry.addData("Intake", gamepad1.left_bumper ? "Reverse" : (intakeToggle.get() ? "On" : "Off"));
-        telemetry.addData("Flower intake", flowerServo == null
-                ? "Servo not found: " + RobotConfig.FLOWER_INTAKE_SERVO
-                : (flowerIntake.raising() ? "Raising" : flowerIsUp ? "Up" : "Down"));
+        if (flowerServo == null) {
+            telemetry.addData("Flower intake", "Servo not found: " + RobotConfig.FLOWER_INTAKE_SERVO);
+        } else {
+            telemetry.addData("Flower command", "%s / %.2f",
+                    flowerIntake.moving() ? "Midpoint" : flowerIsUp ? "Up" : "Down",
+                    flowerIntake.commandedPosition());
+        }
         telemetry.addLine("X intake | Hold LB reverse | Hold A to feed at speed");
         telemetry.addLine("RT toggle flower intake | RB switch pollen / nectar");
         telemetry.addLine("Y toggle shooter and turret aim | B switch hive");
