@@ -20,7 +20,7 @@ public class TwoFlowerAutoTest {
 
     @Test public void backIsFlushWithEndWallAndFrontPointsAtStartingCell() {
         for (boolean blue : new boolean[]{true, false}) {
-            Pose first = TwoFlowerAuto.firstShot(blue);
+            Pose first = TwoFlowerAuto.wallStart(blue);
             Pose back = forward(first, -RobotConfig.ROBOT_LENGTH_INCHES / 2);
             assertEquals(blue ? 144 : 0, back.y(), 1e-6);
             assertEquals(first.x(), back.x(), 1e-6);
@@ -32,9 +32,17 @@ public class TwoFlowerAutoTest {
         }
     }
 
-    @Test public void tippedShotsKeepTheirOriginalLocationAndRange() {
+    @Test public void preloadAndFirstFlowerShootAtStartingCellThenLastBatchSwitches() {
         for (boolean blue : new boolean[]{true, false}) {
-            Pose other = TwoFlowerAuto.tippedPose(blue);
+            for (int index = 0; index < 2; index++) {
+                Pose shot = TwoFlowerAuto.shotPose(blue, index);
+                assertEquals(blue ? 87 : 53, shot.x(), 1e-6);
+                assertEquals(blue ? 120 : 20, shot.y(), 1e-6);
+                Pose target = forward(shot, Math.hypot(37, 4));
+                assertEquals(blue ? 83 : 57, target.x(), 1e-6);
+                assertEquals(blue ? 83 : 57, target.y(), 1e-6);
+            }
+            Pose other = TwoFlowerAuto.shotPose(blue, 2);
             assertEquals(blue ? 87 : 53, other.x(), 1e-6);
             assertEquals(blue ? 18 : 120, other.y(), 1e-6);
             Pose tipped = forward(other, Math.hypot(37, 4));
@@ -46,10 +54,15 @@ public class TwoFlowerAutoTest {
     @Test public void wallExitKeepsHeadingAndClearsMidlineBeforeTurn() {
         for (boolean blue : new boolean[]{true, false}) {
             HiveSideMap map = new HiveSideMap(blue);
-            Pose wall = TwoFlowerAuto.firstShot(blue);
+            Pose wall = TwoFlowerAuto.wallStart(blue);
             Pose exit = TwoFlowerAuto.wallExit(blue);
+            Pose preload = TwoFlowerAuto.shotPose(blue, 0);
+            assertEquals(blue ? 4 : -4, exit.x() - wall.x(), 1e-6);
+            assertEquals(preload.x(), exit.x(), 1e-6);
+            assertEquals(blue ? 15 : 11, Math.abs(wall.y() - preload.y()), 1e-6);
             assertEquals(wall.heading(), exit.heading(), 1e-6);
-            assertTrue(map.canTurnAt(exit));
+            assertTrue(map.allowed(exit));
+            assertTrue(Math.min(exit.y(), HiveSideMap.FIELD - exit.y()) > HiveSideMap.ROBOT_RADIUS);
             for (int i = 0; i <= 16; i++) {
                 double t = i / 16.0;
                 Pose p = new Pose(wall.x() + (exit.x() - wall.x()) * t,
@@ -78,10 +91,10 @@ public class TwoFlowerAutoTest {
             assertEquals(blue ? 96 : 48, firstContact.y(), 1e-6);
             assertEquals(blue ? 96 : 48, secondContact.x(), 1e-6);
             assertEquals(blue ? 16 : 128, secondContact.y(), 1e-6);
-            Pose shot = TwoFlowerAuto.tippedPose(blue);
             Pose park = blue ? new BlueAlliancePaths().park : new RedAlliancePaths().park;
-            Pose[] stops = {TwoFlowerAuto.wallExit(blue),
-                    first, firstContact, first, shot, second, secondContact, second, shot, park};
+            Pose[] stops = {TwoFlowerAuto.wallExit(blue), TwoFlowerAuto.shotPose(blue, 0),
+                    first, firstContact, first, TwoFlowerAuto.shotPose(blue, 1),
+                    second, secondContact, second, TwoFlowerAuto.shotPose(blue, 2), park};
             for (int i = 1; i < stops.length; i++) {
                 List<Pose> points = map.route(stops[i - 1], stops[i]);
                 assertNotNull(points);

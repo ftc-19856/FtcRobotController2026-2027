@@ -7,17 +7,27 @@ import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.ftccommon.external.OnCreate;
 
-/** Persist one complete pose per alliance across Robot Controller and Hub restarts. */
-public final class FieldPosePreferences implements FieldPoseMemory.Store {
+/** Persist the two alliance poses and the robot's shared flower arm target across restarts. */
+public final class FieldPosePreferences implements FieldPoseMemory.Store, FlowerIntake.Store {
     private final SharedPreferences prefs;
 
     @OnCreate
     public static void register(Context context) {
-        FieldPoseMemory.store = new FieldPosePreferences(context);
+        FieldPosePreferences preferences = new FieldPosePreferences(context);
+        FieldPoseMemory.store = preferences;
+        FlowerIntake.store = preferences;
     }
 
     private FieldPosePreferences(Context context) {
         prefs = context.getSharedPreferences("pedro-field-pose", Context.MODE_PRIVATE);
+    }
+
+    @Override public boolean flowerUp() {
+        return prefs.getBoolean("flower.up", true);
+    }
+
+    @Override public void saveFlowerUp(boolean up) {
+        prefs.edit().putBoolean("flower.up", up).apply();
     }
 
     @Override public Pose load(boolean blue) {

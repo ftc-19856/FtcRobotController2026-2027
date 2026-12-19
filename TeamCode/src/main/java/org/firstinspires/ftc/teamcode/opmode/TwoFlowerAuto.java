@@ -17,9 +17,9 @@ import org.firstinspires.ftc.teamcode.pedro.RedAlliancePaths;
 
 import java.util.List;
 
-/** Preloads, alliance-wall flower, end-wall flower, park. Assume one tip after preloads. */
+/** Shoot twice at the starting CELL, then shoot the second flower batch at the tipped CELL. */
 public abstract class TwoFlowerAuto extends OpMode {
-    private enum Phase { INIT, AIM, FEED, APPROACH, CREEP, UP, DOWN, BACK_OUT, PARK, DONE }
+    private enum Phase { INIT, AIM, FEED, APPROACH, LOWER, CREEP, UP, DOWN, BACK_OUT, PARK, DONE }
     private static final double WALL_EXIT_INCHES = 8;
 
     private final ElapsedTime clock = new ElapsedTime();
@@ -31,7 +31,7 @@ public abstract class TwoFlowerAuto extends OpMode {
     private AutoShooter shooter;
     private ShooterSize size;
     private HiveSideMap map;
-    private Pose start, tipped, park, approach, goal;
+    private Pose start, park, approach, goal;
     private FlowerPickup pickup;
     private Phase phase;
     private int flowerIndex;
@@ -42,28 +42,28 @@ public abstract class TwoFlowerAuto extends OpMode {
     protected abstract boolean isBlue();
 
     // Pinpoint tracks the center. Square the back against the end wall, centered on the CELL.
-    static Pose firstShot(boolean blue) {
+    static Pose wallStart(boolean blue) {
         double halfLength = RobotConfig.ROBOT_LENGTH_INCHES / 2;
         return blue
                 ? new Pose(HiveGardenAuto.BLUE_HIVE_X, HiveSideMap.FIELD - halfLength, -Math.PI / 2)
                 : new Pose(HiveGardenAuto.RED_HIVE_X, halfLength, Math.PI / 2);
     }
 
-    // The two shots after pickup keep the original calibrated range and angle.
-    static Pose tippedPose(boolean blue) {
+    // Keep the fixed turret aimed at the original CELL until the second pickup.
+    static Pose shotPose(boolean blue, int flowersCollected) {
         Pose shot = blue ? new BlueAlliancePaths().shooting : new RedAlliancePaths().shooting;
         double x = blue ? HiveGardenAuto.BLUE_HIVE_X : HiveGardenAuto.RED_HIVE_X;
         double y = blue ? HiveGardenAuto.BLUE_UP_CELL_Y : HiveGardenAuto.RED_UP_CELL_Y;
         double otherY = blue ? HiveGardenAuto.BLUE_OTHER_CELL_Y : HiveGardenAuto.RED_OTHER_CELL_Y;
         Pose aimed = new Pose(shot.x(), shot.y(), Math.atan2(y - shot.y(), x - shot.x()));
-        return HiveGardenAuto.otherSidePose(aimed, x, y, otherY);
+        return flowersCollected == 2 ? HiveGardenAuto.otherSidePose(aimed, x, y, otherY) : aimed;
     }
 
     // Move diagonally away from the wall and midline without turning until the corners clear.
     static Pose wallExit(boolean blue) {
-        Pose wall = firstShot(blue);
-        double step = blue ? WALL_EXIT_INCHES : -WALL_EXIT_INCHES;
-        return new Pose(wall.x() + step, wall.y() - step, wall.heading());
+        Pose wall = wallStart(blue);
+        double y = wall.y() + (blue ? -WALL_EXIT_INCHES : WALL_EXIT_INCHES);
+        return new Pose(shotPose(blue, 0).x(), y, wall.heading());
     }
 
     // At the Blue wall the square robot fits with 2 inches to spare, but cannot turn in
@@ -80,14 +80,14 @@ public abstract class TwoFlowerAuto extends OpMode {
     }
 
     private boolean onOurSide(Pose pose) {
-        return map.onOurSide(pose.x()) || (flowerIndex == 0 && clearAtWall(isBlue(), pose));
+        return map.onOurSide(pose.x())
+                || (phase == Phase.AIM && flowerIndex == 0 && clearAtWall(isBlue(), pose));
     }
 
     @Override public final void init() {
         flower = new FlowerIntake(hardwareMap.get(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO));
         map = new HiveSideMap(isBlue());
-        start = firstShot(isBlue());
-        tipped = tippedPose(isBlue());
+        start = wallStart(isBlue());
         AllianceAutonomousPaths paths = isBlue() ? new BlueAlliancePaths() : new RedAlliancePaths();
         park = paths.park;
         previousBrakeMode = Constants.drivetrainConfig.manualBrakeMode.get();
@@ -101,7 +101,7 @@ public abstract class TwoFlowerAuto extends OpMode {
         intake.setPower(0);
         intake.setDirection(DcMotorSimple.Direction.REVERSE);
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooter = new AutoShooter(hardwareMap, PollenShotSpeed.forWallPreload(isBlue()));
+        shooter = new AutoShooter(hardwareMap, PollenShotSpeed.forAutoShooter());
         size = new ShooterSize(hardwareMap);
         flowerIndex = 0;
         phase = Phase.INIT;
@@ -125,10 +125,7 @@ public abstract class TwoFlowerAuto extends OpMode {
         flower.setUp(true);
         shooter.start(true, 0);
         size.set(false);
-        status = "Preloads";
-        shooter.spinUp();
-        goal = start;
-        enter(Phase.AIM);
+        aim();
     }
 
     @Override public final void loop() {
@@ -183,23 +180,33 @@ public abstract class TwoFlowerAuto extends OpMode {
                 if (flowerIndex == 2) {
                     park();
                 } else {
-                    // Close the blocker and keep the intake motor running through pickup and retreat.
+                    // Clear a ball stuck in the turret while travelling with the arm up.
                     shooter.finishShooting();
-                    if (flowerIndex == 0) shooter.setTunedSpeed(PollenShotSpeed.forAutoShooter());
-                    flower.setUp(false);
+                    flower.setUp(true);
+                    intake.setPower(-1);
+                    status = "Outtake to flower " + (flowerIndex + 1);
                     approach = FlowerPickup.approach(isBlue(), flowerIndex);
                     drive(Phase.APPROACH, approach);
                 }
                 break;
             case APPROACH:
                 if (arrived(pose)) {
-                    pickup = new FlowerPickup(approach, pose, now);
-                    follower.manual(Math.max(0, Math.min(0.25, FlowerPickup.CREEP_POWER)), 0, 0);
-                    enter(Phase.CREEP);
+                    intake.setPower(0);
+                    flower.setUp(false);
+                    status = "Lowering for flower " + (flowerIndex + 1);
+                    enter(Phase.LOWER);
                 } else if (elapsed >= 4) {
                     status = "Approach timeout";
                     park();
                 }
+                break;
+            case LOWER:
+                if (elapsed < FlowerPickup.WIGGLE_DOWN_SECONDS) break;
+                intake.setPower(1);
+                status = "Collecting flower " + (flowerIndex + 1);
+                pickup = new FlowerPickup(approach, pose, now);
+                follower.manual(Math.max(0, Math.min(0.25, FlowerPickup.CREEP_POWER)), 0, 0);
+                enter(Phase.CREEP);
                 break;
             case CREEP:
                 FlowerPickup.Result result = pickup.update(pose, now);
@@ -233,8 +240,7 @@ public abstract class TwoFlowerAuto extends OpMode {
                         intake.setPower(0);
                         flower.setUp(true);
                         flowerIndex++;
-                        shooter.spinUp();
-                        drive(Phase.AIM, tipped);
+                        aim();
                     }
                 } else if (elapsed >= 2) {
                     finish("Could not back away from flower");
@@ -253,9 +259,15 @@ public abstract class TwoFlowerAuto extends OpMode {
         phaseStart = clock.seconds();
     }
 
+    private void aim() {
+        status = flowerIndex == 2 ? "Tipped cell" : "Starting cell";
+        shooter.spinUp();
+        drive(Phase.AIM, shotPose(isBlue(), flowerIndex));
+    }
+
     private void drive(Phase next, Pose target) {
-        Pose current = follower.pose();
-        boolean fromWall = flowerIndex == 0 && (phase == Phase.FEED || phase == Phase.AIM);
+        boolean fromWall = phase == Phase.INIT;
+        Pose current = fromWall ? start : follower.pose();
         goal = target;
         enter(next);
         if (Math.hypot(current.x() - target.x(), current.y() - target.y()) < 0.5) {
@@ -313,7 +325,7 @@ public abstract class TwoFlowerAuto extends OpMode {
         if (phase == Phase.INIT) {
             telemetry.addData("Start X / Y / deg", "%.1f / %.1f / %.1f",
                     start.x(), start.y(), (Math.toDegrees(start.heading()) + 360) % 360);
-            telemetry.addData("Wall preload (ticks/s)", "%.0f", shooter.baseTarget());
+            telemetry.addData("Shot target (ticks/s)", "%.0f", shooter.baseTarget());
         }
         telemetry.addData("Pose", follower.pose());
         telemetry.addData("Seconds", "%.2f", clock.seconds());

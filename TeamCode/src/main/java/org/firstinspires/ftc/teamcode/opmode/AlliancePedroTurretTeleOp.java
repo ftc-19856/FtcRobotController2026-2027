@@ -94,6 +94,9 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         showPose("Live Pinpoint", pose);
         showPose("Saved " + alliance, savedPose);
         showPose("Selected start", selectedPose(source, pose));
+        if (flowerServo != null) {
+            telemetry.addData("Flower target at START", FlowerIntake.store.flowerUp() ? "Up" : "Down");
+        }
         driveMode.selectDuringInit(gamepad1, telemetry);
         if (driveMode.fieldCentric()) telemetry.addLine("Stick up moves away from the alliance wall.");
         telemetry.addLine("INIT D-pad: right automatic | left saved | down live | up " + alliance + " auto start");
@@ -132,7 +135,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         drive.resetYaw();
         imuOffset = 0;
         intakeToggle = new Toggle(false, gamepad1.x);
-        flowerIntakeToggle = new Toggle(true, flowerIntakeTriggerPressed());
+        flowerIntakeToggle = new Toggle(flowerIntake.targetUp(), flowerIntakeTriggerPressed());
         shootingToggle = new Toggle(false, gamepad1.y);
         secondHive = new Toggle(false, gamepad1.b);
         flywheelControl = TuningFlywheelControl.forTeleOp(FULL_SPEED_TICKS_PER_SECOND);

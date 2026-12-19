@@ -40,26 +40,6 @@ public class PollenShotSpeedTest {
         assertEquals(0.59 * FULL, PollenShotSpeed.forAutoShooter(), 1e-9);
     }
 
-    @Test public void wallShotsUseTheHigherTargetAfterAutoShooterReduction() {
-        for (boolean blue : new boolean[]{true, false}) {
-            assertEquals(1380, PollenShotSpeed.forWallPreload(blue) - REDUCTION, 1e-6);
-        }
-    }
-
-    @Test public void wallTuningDoesNotChangeOtherShotsOrTheOtherAlliance() {
-        double oldPercent = PollenShotSpeed.BLUE_WALL_PRELOAD_PERCENT;
-        double originalRed = PollenShotSpeed.forWallPreload(false);
-        double standard = PollenShotSpeed.forAutoShooter();
-        try {
-            PollenShotSpeed.BLUE_WALL_PRELOAD_PERCENT = 61;
-            assertEquals(FULL * 0.61, PollenShotSpeed.forWallPreload(true) - REDUCTION, 1e-6);
-            assertEquals(originalRed, PollenShotSpeed.forWallPreload(false), 1e-6);
-            assertEquals(standard, PollenShotSpeed.forAutoShooter(), 1e-6);
-        } finally {
-            PollenShotSpeed.BLUE_WALL_PRELOAD_PERCENT = oldPercent;
-        }
-    }
-
     @Test public void teleOpSpeedsFromTheAutoShootingPoses() {
         Pose blue = new BlueAlliancePaths().shooting;
         assertEquals(60.1, PollenShotSpeed.target(83, 83, Math.hypot(83 - blue.x(), 83 - blue.y()), false) / FULL * 100, 0.1);

@@ -37,11 +37,6 @@ public final class PollenShotSpeed {
      * (59% set, less the 3% Pedro reduction). Trim it in Panels or with the D-pad in INIT.
      */
     public static double AUTO_POLLEN_PERCENT = 56;
-    // Two Flower wall preloads only. Logged first-ball hits at 48 and 52 inches had
-    // entry speeds around 1420-1460 ticks/s. Start at 60% (1380 ticks/s) to leave
-    // room for spin-up overshoot. Tune each side independently on the field.
-    public static double BLUE_WALL_PRELOAD_PERCENT = 60;
-    public static double RED_WALL_PRELOAD_PERCENT = 60;
 
     private static final double FULL = TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND;
     private static final double REDUCTION = FULL * RobotConfig.PEDRO_SHOOTER_REDUCTION_PERCENT / 100.0;
@@ -55,13 +50,9 @@ public final class PollenShotSpeed {
         return TuningFlywheelControl.speedForDistance(distance) - REDUCTION;
     }
 
-    private static double percentToTicks(double percent) {
-        return FULL * Math.max(0, Math.min(100, percent)) / 100;
-    }
-
     /** The standard autonomous flywheel target itself, in ticks per second. */
     static double autoTarget() {
-        return percentToTicks(AUTO_POLLEN_PERCENT);
+        return FULL * Math.max(0, Math.min(100, AUTO_POLLEN_PERCENT)) / 100;
     }
 
     /**
@@ -70,9 +61,5 @@ public final class PollenShotSpeed {
      */
     static double forAutoShooter() {
         return autoTarget() + REDUCTION;
-    }
-
-    static double forWallPreload(boolean blue) {
-        return percentToTicks(blue ? BLUE_WALL_PRELOAD_PERCENT : RED_WALL_PRELOAD_PERCENT) + REDUCTION;
     }
 }

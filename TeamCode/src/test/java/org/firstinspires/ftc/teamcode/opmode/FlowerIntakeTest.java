@@ -7,11 +7,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
 
 public class FlowerIntakeTest {
+    private final boolean originalUp = FlowerIntake.store.flowerUp();
+
+    @Before public void defaultToUp() { FlowerIntake.store.saveFlowerUp(true); }
+    @After public void restoreTarget() { FlowerIntake.store.saveFlowerUp(originalUp); }
+
     private static Servo recordPositions(List<Double> commands) {
         return (Servo) Proxy.newProxyInstance(Servo.class.getClassLoader(),
                 new Class<?>[] {Servo.class}, (proxy, method, args) -> {
@@ -77,10 +84,43 @@ public class FlowerIntakeTest {
         assertEquals(Arrays.asList(0.5, 0.0, 0.5, 0.0), positions);
     }
 
+    @Test public void teleOpRestoresTheAutoTargetAndKeepsTheNextDriverSelection() {
+        FlowerIntake auto = new FlowerIntake(recordPositions(new ArrayList<>()));
+        auto.advance(0.30);
+        auto.setUp(false);
+        List<Double> positions = new ArrayList<>();
+        FlowerIntake tele = FlowerIntake.startTeleOp(recordPositions(positions));
+        assertFalse(tele.targetUp());
+        tele.advance(0.3);
+        assertEquals(Arrays.asList(0.5, 0.0), positions);
+
+        // A stop while passing through midpoint must remember the destination.
+        tele.setUp(true);
+        assertTrue(tele.moving());
+        FlowerIntake restarted = FlowerIntake.startTeleOp(recordPositions(positions));
+        assertTrue(restarted.targetUp());
+        restarted.advance(0.3);
+        assertEquals(1, restarted.commandedPosition(), 0);
+    }
+
+    @Test public void autoAlwaysRaisesAtInitEvenIfTeleOpFinishedDown() {
+        FlowerIntake tele = FlowerIntake.startTeleOp(recordPositions(new ArrayList<>()));
+        tele.setUp(false);
+        tele.advance(0.3);
+        assertFalse(FlowerIntake.store.flowerUp());
+        FlowerIntake auto = new FlowerIntake(recordPositions(new ArrayList<>()));
+        auto.advance(0.3);
+        assertEquals(1, auto.commandedPosition(), 0);
+        assertTrue(FlowerIntake.store.flowerUp());
+    }
+
     @Test public void missingOptionalServoSendsNoCommands() {
+        FlowerIntake.store.saveFlowerUp(false);
+        new FlowerIntake(null);
         FlowerIntake flower = FlowerIntake.startTeleOp(null);
-        flower.setUp(false);
+        flower.setUp(true);
         flower.update();
+        assertFalse(FlowerIntake.store.flowerUp());
         assertFalse(flower.moving());
         assertTrue(Double.isNaN(flower.commandedPosition()));
     }

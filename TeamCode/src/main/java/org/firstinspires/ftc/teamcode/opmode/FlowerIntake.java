@@ -13,11 +13,25 @@ final class FlowerIntake {
     private static final double MIDPOINT =
             (RobotConfig.FLOWER_INTAKE_DOWN + RobotConfig.FLOWER_INTAKE_UP) / 2;
 
+    // One physical arm across both alliances. Remember the requested endpoint, even if
+    // STOP interrupts the midpoint move. The SDK cannot measure the arm while unpowered.
+    interface Store {
+        boolean flowerUp();
+        void saveFlowerUp(boolean up);
+    }
+
+    // The Robot Controller replaces this in-memory store at launch.
+    static volatile Store store = new Store() {
+        private boolean up = true;
+        public boolean flowerUp() { return up; }
+        public void saveFlowerUp(boolean up) { this.up = up; }
+    };
+
     private final Servo servo;
     private final ElapsedTime timer = new ElapsedTime();
     private final boolean routeTogglesThroughMiddle;
     private boolean movingToMiddle;
-    private boolean up = true;
+    private boolean up;
     private double commandedPosition = Double.NaN;
 
     static FlowerIntake raiseIfPresent(HardwareMap hardwareMap) {
@@ -32,10 +46,12 @@ final class FlowerIntake {
         return new FlowerIntake(servo, true);
     }
 
-    private FlowerIntake(Servo servo, boolean routeTogglesThroughMiddle) {
+    private FlowerIntake(Servo servo, boolean teleOp) {
         this.servo = servo;
-        this.routeTogglesThroughMiddle = routeTogglesThroughMiddle;
+        routeTogglesThroughMiddle = teleOp;
+        up = !teleOp || store.flowerUp();
         if (servo == null) return;
+        if (!teleOp) store.saveFlowerUp(true);
         // The arm can sag while unpowered. Its last command cannot tell us how far.
         // Use the same first target that raises the arm successfully in autonomous.
         moveToMiddle();
@@ -61,13 +77,16 @@ final class FlowerIntake {
     void setUp(boolean requestedUp) {
         if (requestedUp == up) return;
         up = requestedUp;
+        if (servo == null) return;
+        store.saveFlowerUp(up);
         // An early trigger press changes the destination of the pending move.
-        if (servo == null || movingToMiddle) return;
+        if (movingToMiddle) return;
         if (routeTogglesThroughMiddle) moveToMiddle();
         else commandEndpoint(); // Preserve autonomous's fast contact wiggle.
     }
 
     boolean moving() { return movingToMiddle; }
+    boolean targetUp() { return up; }
     double commandedPosition() { return commandedPosition; }
 
     private void commandEndpoint() {
