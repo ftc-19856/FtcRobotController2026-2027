@@ -19,9 +19,23 @@ blocks before driving. It assumes the Control Hub logo faces up and its USB port
 face forward; update the `RevHubOrientationOnRobot` values in `MecanumDrive` if
 the hub is mounted differently.
 
-`Starter TeleOp` is field-centric. It resets Control Hub IMU yaw when the OpMode
-starts. The left stick translates, the right stick X axis turns, and A toggles
-the optional intake motor.
+All four competition TeleOps default to robot-centric drive at each INIT. Click
+the left stick on gamepad 1 during INIT to toggle field-centric drive. Check the
+selection on the Driver Station before pressing START. It stays fixed for the run.
+Starter and Fixed Turret use the robot's heading at START as field forward.
+Blue and Red Pedro Turret use Pinpoint to drive away from the alliance wall when
+you push the stick up. Without a valid starting pose they use the Hub IMU and
+the direction the robot faces at START.
+
+In `Starter TeleOp`, the left stick translates, the right stick X axis turns,
+and A toggles the optional intake motor.
+
+In Blue and Red Pedro Turret, the flower servo stays unpowered during INIT.
+At START it commands down and raises in eight steps. RT can interrupt the lift.
+Hold A to feed in either Pedro Turret or Fixed Turret. The blocker opens once
+the wheel stays within 3% of its active target for 80 ms. It closes if the
+wheel leaves that range, the shooter turns off, or you release A. Keep holding
+A for the blocker to reopen automatically after the next speed recovery.
 
 The Pinpoint uses a forward-tracking pod on X and a strafe-tracking pod on Y.
 This code preserves the starter robot's measured convention: forward motion must

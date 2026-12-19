@@ -5,14 +5,12 @@ hardware, initializes the IMU, and sets motor power to zero. It sends
 no servo position/PWM commands, no nonzero motor power, and no turret position
 command. Turret reference capture and holding begin only after START.
 
-- **Left stick** moves the robot relative to the field. Point the front in the
-  desired forward direction before START. Turning leaves that direction fixed.
+- **Left stick** moves the robot relative to its chassis by default. Click the
+  left stick during INIT to toggle field-centric drive. In field-centric mode,
+  point the robot in the desired forward direction before START.
 - **Right stick X:** turn (right stick right turns clockwise).
-- Driving matches the current `StarterTeleOp` exactly: `forward = -left_stick_y`,
-  `right = left_stick_x`, `clockwise = right_stick_x`, sent to
-  `MecanumDrive.driveFieldCentric(forward, right, clockwise)`. There is no custom
-  slow mode or additional deadband/scaling. The shared drivetrain handles wheel
-  mixing, normalization, motor directions and BRAKE behavior.
+- Starter and Fixed Turret use the same stick mapping and wheel mixing. The
+  selected drive mode stays fixed after START.
 - Like Starter TeleOp, it resets the Control Hub IMU yaw at START and leaves
   the Pinpoint field position unchanged.
 
@@ -26,22 +24,20 @@ command. Turret reference capture and holding begin only after START.
 - Turret motor `turret` holds the encoder position captured at START, using
   `RUN_TO_POSITION`, BRAKE and a maximum holding power of **0.2**. No encoder
   reset or turret home movement is performed; its encoder must be connected.
-- **Hold A:** move positional servo `blocker` to the **0.0 ready-to-shoot position**.
-  Release A to return it to **0.170 blocking**. B has no function. This is a plain
-  `if (gamepad1.a) ... else ...` in `loop()`, with no blocker toggle or helper.
-- No servo command is sent during INIT or at START. The first active loop
-  applies the current button state; without A held, it commands closed. No
-  starting-position estimate is needed. PWM is enabled when supported by
-  `ServoImplEx`. The physical endpoint calibration still needs verification.
+- **Hold A** to open the blocker once the flywheel is within 3% of its active
+  target for 80 ms. The blocker closes whenever the wheel leaves this range
+  and reopens after recovery if A is still held. Releasing A or switching the
+  shooter off closes it immediately. An unreachable target keeps it closed.
+- The blocker stays unpowered during INIT and is commanded closed at START.
+  The default open and closed positions are 0.0 and 0.50.
 
 `Servo.getPosition()` is the last commanded value, not measured angle. This
 mode does not change servo PWM endpoints, range scaling or direction. Adjust
-`BLOCKER_BLOCKED_POSITION` and `BLOCKER_CLEAR_POSITION` if the actual mechanism
+the blocker positions in `ShooterSize` if the actual mechanism
 requires different endpoints. If direct commands still produce no physical
 motion, inspect the configured servo port, connection and power.
 
-This TeleOp uses the same field-centric drivetrain as Starter TeleOp. The turret
-stays fixed relative to the chassis.
+The turret stays fixed relative to the chassis in both drive modes.
 It does not use vision or command the hood. STOP brakes the drivetrain, zeros
 all three mechanism motor powers and commands the blocker closed after an active
 run. Cancelling INIT without pressing START leaves the blocker untouched. The -1 intake/shooter

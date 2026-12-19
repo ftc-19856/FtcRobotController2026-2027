@@ -30,6 +30,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     private DcMotor intake;
     private DcMotorEx flywheel;
     private Servo blocker;
+    private TeleOpBlocker feed;
     private boolean blockerOpen;
     private Servo flowerServo;
     private FlowerIntake flowerIntake;
@@ -43,6 +44,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     private FieldPoseMemory poseMemory;
     private Pose savedPose;
     private Source poseSource;
+    private TeleOpDriveMode driveMode;
     private double imuOffset;
     private boolean started;
 
@@ -61,6 +63,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         flowerServo = hardwareMap.tryGet(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO);
         if (flowerServo instanceof ServoImplEx) ((ServoImplEx) flowerServo).setPwmDisable();
         super.init();
+        driveMode = new TeleOpDriveMode(gamepad1);
         poseMemory = new FieldPoseMemory(hardwareMap, autoStart.x() > 72);
         savedPose = poseMemory.saved();
         poseSource = Source.AUTOMATIC;
@@ -91,7 +94,8 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         showPose("Live Pinpoint", pose);
         showPose("Saved " + alliance, savedPose);
         showPose("Selected start", selectedPose(source, pose));
-        telemetry.addLine("Field-centric drive. Stick up moves away from the alliance wall.");
+        driveMode.selectDuringInit(gamepad1, telemetry);
+        if (driveMode.fieldCentric()) telemetry.addLine("Stick up moves away from the alliance wall.");
         telemetry.addLine("INIT D-pad: right automatic | left saved | down live | up " + alliance + " auto start");
     }
 
@@ -122,18 +126,19 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     @Override
     public void start() {
+        flowerIntake = FlowerIntake.startTeleOp(flowerServo);
         super.start();
         drive.resetYaw();
         imuOffset = 0;
         intakeToggle = new Toggle(false, gamepad1.x);
         flowerIntakeToggle = new Toggle(true, flowerIntakeTriggerPressed());
-        flowerIntake = new FlowerIntake(flowerServo);
         shootingToggle = new Toggle(false, gamepad1.y);
         secondHive = new Toggle(false, gamepad1.b);
         flywheelControl = TuningFlywheelControl.forTeleOp(FULL_SPEED_TICKS_PER_SECOND);
         previousSpeedUpdate = getRuntime();
         speedTrim = 0;
         previousSpeedButtons.copy(gamepad1);
+        feed = new TeleOpBlocker();
         setBlocker(false);
         started = true;
     }
@@ -150,6 +155,11 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     @Override
     protected void driveRobot(Pose pose) {
+        if (!driveMode.fieldCentric()) {
+            telemetry.addData("Drive", driveMode.name());
+            super.driveRobot(pose);
+            return;
+        }
         double imuYaw = drive.getYawRadians();
         double yaw;
         if (hasFieldPose() && FieldPoseMemory.valid(pose)) {
@@ -215,7 +225,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         previousSpeedUpdate = now;
 
         boolean requested = gamepad1.a;
-        boolean open = shouldOpenBlocker(requested, blockerOpen, targetSpeed, encoderSpeed);
+        boolean open = feed.shouldOpen(requested, targetSpeed, encoderSpeed, now);
         if (open && !blockerOpen) {
             Log.i("TeleOpShooter", String.format(java.util.Locale.US,
                     "%s open, hive %.0f/%.0f, distance %.1f in, target %.0f, actual %.0f ticks/s, power %.3f",
@@ -232,19 +242,11 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         telemetry.addData("Intake", gamepad1.left_bumper ? "Reverse" : (intakeToggle.get() ? "On" : "Off"));
         telemetry.addData("Flower intake", flowerServo == null
                 ? "Servo not found: " + RobotConfig.FLOWER_INTAKE_SERVO
-                : (flowerIsUp ? "Up" : "Down"));
-        telemetry.addLine("X intake | Hold LB reverse | Hold A blocker open");
+                : (flowerIntake.raising() ? "Raising" : flowerIsUp ? "Up" : "Down"));
+        telemetry.addLine("X intake | Hold LB reverse | Hold A to feed at speed");
         telemetry.addLine("RT toggle flower intake | RB switch pollen / nectar");
         telemetry.addLine("Y toggle shooter and turret aim | B switch hive");
         telemetry.addLine("D-pad up/down: shooter trim +/-5 points. Left/right: +/-1 point.");
-    }
-
-    static boolean shouldOpenBlocker(boolean requested, boolean alreadyOpen, double target, double actual) {
-        // Releasing A cancels a pending feed. Once open, don't cycle the servo mid-batch.
-        if (!requested) return false;
-        if (alreadyOpen || target == 0) return true;
-        return Double.isFinite(target) && Double.isFinite(actual)
-                && !TuningFlywheelControl.tooFast(target, actual);
     }
 
     private void setBlocker(boolean open) {

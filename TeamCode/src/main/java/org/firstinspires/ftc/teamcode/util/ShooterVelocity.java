@@ -99,7 +99,10 @@ public final class ShooterVelocity {
     }
 
     public void addTelemetry(Telemetry telemetry) {
-        double actual = motor.getVelocity();
+        addTelemetry(telemetry, actualTicksPerSecond());
+    }
+
+    public void addTelemetry(Telemetry telemetry, double actual) {
         telemetry.addData("Shooter target / actual (ticks/s)", "%.0f / %.0f", target, actual);
         telemetry.addData("Shooter error (ticks/s)", "%.0f", target - actual);
         telemetry.addData("Shooter PIDF", "%.3f / %.3f / %.3f / %.3f", P, I, D, F);
@@ -107,4 +110,5 @@ public final class ShooterVelocity {
     }
 
     public double targetTicksPerSecond() { return target; }
+    public double actualTicksPerSecond() { return motor.getVelocity(); }
 }

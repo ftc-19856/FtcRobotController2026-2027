@@ -16,7 +16,7 @@ import org.firstinspires.ftc.teamcode.drive.MecanumDrive.WheelPowers;
 import org.firstinspires.ftc.teamcode.util.Toggle;
 import org.firstinspires.ftc.teamcode.util.ShooterVelocity;
 
-/** Field-centric driving with toggleable intake/shooter and a fixed turret. */
+/** Selectable drive reference with toggleable intake/shooter and a fixed turret. */
 @TeleOp(name = "Fixed Turret Intake Shooter", group = "Competition")
 public final class FixedTurretIntakeShooterTeleOp extends OpMode {
     public static final double INTAKE_POWER = -1.0;
@@ -24,9 +24,11 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
 
     private DcMotor intake;
     private MecanumDrive drive;
+    private TeleOpDriveMode driveMode;
     private ShooterVelocity shooter;
     private DcMotor turret;
     private Servo blocker;
+    private TeleOpBlocker feed;
     private Toggle intakeToggle;
     private Toggle shooterToggle;
     private int turretHoldTicks;
@@ -38,6 +40,7 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
         running = false;
         // Prepare hardware during INIT; only zero motor power is commanded.
         drive = new MecanumDrive(hardwareMap);
+        driveMode = new TeleOpDriveMode(gamepad1);
         intake = hardwareMap.get(DcMotor.class, RobotConfig.INTAKE_MOTOR);
         shooter = new ShooterVelocity(hardwareMap.get(DcMotorEx.class, RobotConfig.SHOOTER_MOTOR));
         turret = hardwareMap.get(DcMotor.class, RobotConfig.TURRET_MOTOR);
@@ -50,8 +53,14 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        telemetry.addLine("Field-centric drive. Face forward before START.");
-        telemetry.addLine("X: intake toggle | Y: shooter toggle | Hold A: ready to shoot");
+        init_loop();
+    }
+
+    @Override
+    public void init_loop() {
+        driveMode.selectDuringInit(gamepad1, telemetry);
+        if (driveMode.fieldCentric()) telemetry.addLine("Face forward before START.");
+        telemetry.addLine("X intake | Y shooter | Hold A to feed at speed");
         telemetry.update();
     }
 
@@ -61,6 +70,8 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
         // Sample buttons and the turret position at START, not during INIT.
         intakeToggle = new Toggle(false, gamepad1.x);
         shooterToggle = new Toggle(false, gamepad1.y);
+        feed = new TeleOpBlocker();
+        setBlocker(false);
         turretHoldTicks = turret.getCurrentPosition();
         turret.setTargetPosition(turretHoldTicks);
         turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
@@ -72,37 +83,37 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
     @Override
     public void loop() {
         if (!running) return;
-        double forward = -gamepad1.left_stick_y;
-        double right = gamepad1.left_stick_x;
-        double clockwise = gamepad1.right_stick_x;
-        WheelPowers powers = drive.driveFieldCentric(forward, right, clockwise);
+        WheelPowers powers = driveMode.driveWithImu(drive, gamepad1);
         intakeToggle.update(gamepad1.x);
         shooterToggle.update(gamepad1.y);
         intake.setPower(intakeToggle.get() ? INTAKE_POWER : 0);
         shooter.setEnabled(shooterToggle.get());
         turret.setPower(TURRET_HOLD_POWER);
-        if (gamepad1.a) {
-            blocker.setPosition(ShooterSize.blockerOpenPosition());
-        } else {
-            blocker.setPosition(ShooterSize.blockerBlockedPosition(false));
-        }
-        if (blocker instanceof ServoImplEx) {
-            ((ServoImplEx) blocker).setPwmEnable();
-        }
+        double actual = shooter.actualTicksPerSecond();
+        boolean open = feed.shouldOpen(gamepad1.a, Math.abs(shooter.targetTicksPerSecond()),
+                actual, getRuntime());
+        setBlocker(open);
 
-        telemetry.addLine("Left stick: move | Right stick: turn (same as Starter TeleOp)");
-        telemetry.addLine("Hold A: ready to shoot | Release A: block");
+        telemetry.addData("Drive", driveMode.name());
+        telemetry.addLine("Hold A to feed at speed | Release A to block");
         telemetry.addLine("X: intake toggle | Y: shooter toggle");
         telemetry.addData("Yaw (rad)", "%.3f", drive.getYawRadians());
         telemetry.addData("Drive FL/FR", "%.2f / %.2f", powers.frontLeftMotor, powers.frontRightMotor);
         telemetry.addData("Drive BL/BR", "%.2f / %.2f", powers.backLeft, powers.backRight);
         telemetry.addData("Intake", intakeToggle.get() ? "ON" : "OFF");
         telemetry.addData("Shooter", shooterToggle.get() ? "ON" : "OFF");
-        shooter.addTelemetry(telemetry);
+        shooter.addTelemetry(telemetry, actual);
+        telemetry.addData("Blocker", open ? "Open" : gamepad1.a ? "Waiting for wheel speed, hold A" : "Closed");
         telemetry.addData("Turret hold / actual ticks", "%d / %d",
                 turretHoldTicks, turret.getCurrentPosition());
         telemetry.addData("Blocker target", blocker.getPosition());
         telemetry.update();
+    }
+
+    private void setBlocker(boolean open) {
+        blocker.setPosition(open ? ShooterSize.blockerOpenPosition()
+                : ShooterSize.blockerBlockedPosition(false));
+        if (blocker instanceof ServoImplEx) ((ServoImplEx) blocker).setPwmEnable();
     }
 
     @Override
@@ -114,9 +125,6 @@ public final class FixedTurretIntakeShooterTeleOp extends OpMode {
         if (shooter != null) shooter.stop();
         if (turret != null) turret.setPower(0);
         // Cancelling INIT must not reposition the servo.
-        if (wasRunning && blocker != null) {
-            blocker.setPosition(ShooterSize.blockerBlockedPosition(false));
-            if (blocker instanceof ServoImplEx) ((ServoImplEx) blocker).setPwmEnable();
-        }
+        if (wasRunning && blocker != null) setBlocker(false);
     }
 }

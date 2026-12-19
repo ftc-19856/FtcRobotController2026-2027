@@ -38,6 +38,11 @@ final class TuningFlywheelControl {
         return target > 0 && Math.abs(actual) > target * (1 + SPEED_TOLERANCE);
     }
 
+    static boolean atSpeed(double target, double actual) {
+        return Double.isFinite(target) && target > 0 && Double.isFinite(actual)
+                && Math.abs(actual) >= target * (1 - SPEED_TOLERANCE) && !tooFast(target, actual);
+    }
+
     static double targetForMode(double pollenTarget, boolean nectar, double fullSpeed) {
         return Math.max(0, Math.min(fullSpeed,
                 pollenTarget * (nectar ? NECTAR_SPEED_MULTIPLIER : 1)));
