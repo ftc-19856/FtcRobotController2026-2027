@@ -5,6 +5,7 @@ import static org.junit.Assert.*;
 
 import com.pedropathing.math.Pose;
 
+import org.firstinspires.ftc.teamcode.RobotConfig;
 import org.firstinspires.ftc.teamcode.pedro.BlueAlliancePaths;
 import org.firstinspires.ftc.teamcode.pedro.RedAlliancePaths;
 import org.junit.Test;
@@ -17,18 +18,51 @@ public class TwoFlowerAutoTest {
                 from.y() + inches * Math.sin(from.heading()), from.heading());
     }
 
-    @Test public void bothShotsPointStraightAtTheCorrectCellFromCalibratedRange() {
+    @Test public void backIsFlushWithEndWallAndFrontPointsAtStartingCell() {
         for (boolean blue : new boolean[]{true, false}) {
             Pose first = TwoFlowerAuto.firstShot(blue);
-            Pose other = TwoFlowerAuto.tippedPose(blue);
-            double distance = Math.hypot(37, 4);
-            Pose target = forward(first, distance);
+            Pose back = forward(first, -RobotConfig.ROBOT_LENGTH_INCHES / 2);
+            assertEquals(blue ? 144 : 0, back.y(), 1e-6);
+            assertEquals(first.x(), back.x(), 1e-6);
+            assertEquals(blue ? 135 : 9, first.y(), 1e-6);
+            assertTrue(FieldPoseMemory.valid(first));
+            Pose target = forward(first, blue ? 52 : 48);
             assertEquals(blue ? 83 : 57, target.x(), 1e-6);
             assertEquals(blue ? 83 : 57, target.y(), 1e-6);
-            Pose tipped = forward(other, distance);
-            assertEquals(target.x(), tipped.x(), 1e-6);
+        }
+    }
+
+    @Test public void tippedShotsKeepTheirOriginalLocationAndRange() {
+        for (boolean blue : new boolean[]{true, false}) {
+            Pose other = TwoFlowerAuto.tippedPose(blue);
+            assertEquals(blue ? 87 : 53, other.x(), 1e-6);
+            assertEquals(blue ? 18 : 120, other.y(), 1e-6);
+            Pose tipped = forward(other, Math.hypot(37, 4));
+            assertEquals(blue ? 83 : 57, tipped.x(), 1e-6);
             assertEquals(blue ? 55 : 83, tipped.y(), 1e-6);
         }
+    }
+
+    @Test public void wallExitKeepsHeadingAndClearsMidlineBeforeTurn() {
+        for (boolean blue : new boolean[]{true, false}) {
+            HiveSideMap map = new HiveSideMap(blue);
+            Pose wall = TwoFlowerAuto.firstShot(blue);
+            Pose exit = TwoFlowerAuto.wallExit(blue);
+            assertEquals(wall.heading(), exit.heading(), 1e-6);
+            assertTrue(map.canTurnAt(exit));
+            for (int i = 0; i <= 16; i++) {
+                double t = i / 16.0;
+                Pose p = new Pose(wall.x() + (exit.x() - wall.x()) * t,
+                        wall.y() + (exit.y() - wall.y()) * t, wall.heading());
+                assertTrue(TwoFlowerAuto.clearAtWall(blue, p));
+                assertTrue(map.clearOfFrame(p.x(), p.y()));
+                assertTrue(map.clearOfFlowers(p.x(), p.y()));
+            }
+        }
+        assertFalse(TwoFlowerAuto.clearAtWall(true, new Pose(83, 135, -Math.PI / 4)));
+        assertFalse(TwoFlowerAuto.clearAtWall(true, new Pose(81, 135, -Math.PI / 2)));
+        assertFalse(TwoFlowerAuto.clearAtWall(false, new Pose(63, 9, Math.PI / 2)));
+        assertFalse(TwoFlowerAuto.clearAtWall(true, new Pose(83, 110, -Math.PI / 2)));
     }
 
     @Test public void routesClearTheHiveAndBothApproachesFaceTheFlowers() {
@@ -46,7 +80,7 @@ public class TwoFlowerAutoTest {
             assertEquals(blue ? 16 : 128, secondContact.y(), 1e-6);
             Pose shot = TwoFlowerAuto.tippedPose(blue);
             Pose park = blue ? new BlueAlliancePaths().park : new RedAlliancePaths().park;
-            Pose[] stops = {TwoFlowerAuto.firstShot(blue),
+            Pose[] stops = {TwoFlowerAuto.wallExit(blue),
                     first, firstContact, first, shot, second, secondContact, second, shot, park};
             for (int i = 1; i < stops.length; i++) {
                 List<Pose> points = map.route(stops[i - 1], stops[i]);

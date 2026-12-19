@@ -18,8 +18,8 @@ import org.firstinspires.ftc.teamcode.RobotConfig;
  * For NECTAR the TeleOps then add the driver trim and apply the nectar boost in
  * {@link TuningFlywheelControl#targetForMode} (1.25x).
  *
- * <p>Autonomous: its own hand-tuned value, {@link #AUTO_POLLEN_PERCENT}. Every autonomous shot
- * is from an alliance shooting pose about 37.2in from the CELL, where the TeleOp model asks for
+ * <p>Autonomous uses its own hand-tuned value, {@link #AUTO_POLLEN_PERCENT}, at the standard
+ * shooting pose about 37.2in from the CELL, where the blue TeleOp model asks for
  * 60.1%, but in AUTO that overshot badly (seen 12-16), while the team's Shoot Leave Park tuning
  * of 56% hit. Why AUTO and TeleOp differ at the same speed isn't known yet; until it is, AUTO
  * keeps its own number. Autos shoot only POLLEN, so the nectar boost never applies to them.
@@ -33,10 +33,15 @@ public final class PollenShotSpeed {
     static final double FIT_POINTS_PER_INCH = 0.19114;
 
     /**
-     * Actual flywheel percent for every autonomous POLLEN shot: the Shoot Leave Park tuning
+     * Base flywheel percent for autonomous POLLEN shots: the Shoot Leave Park tuning
      * (59% set, less the 3% Pedro reduction). Trim it in Panels or with the D-pad in INIT.
      */
     public static double AUTO_POLLEN_PERCENT = 56;
+    // Two Flower wall preloads only. Logged first-ball hits at 48 and 52 inches had
+    // entry speeds around 1420-1460 ticks/s. Start at 60% (1380 ticks/s) to leave
+    // room for spin-up overshoot. Tune each side independently on the field.
+    public static double BLUE_WALL_PRELOAD_PERCENT = 60;
+    public static double RED_WALL_PRELOAD_PERCENT = 60;
 
     private static final double FULL = TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND;
     private static final double REDUCTION = FULL * RobotConfig.PEDRO_SHOOTER_REDUCTION_PERCENT / 100.0;
@@ -50,9 +55,13 @@ public final class PollenShotSpeed {
         return TuningFlywheelControl.speedForDistance(distance) - REDUCTION;
     }
 
-    /** The autonomous flywheel target itself, in ticks per second. */
+    private static double percentToTicks(double percent) {
+        return FULL * Math.max(0, Math.min(100, percent)) / 100;
+    }
+
+    /** The standard autonomous flywheel target itself, in ticks per second. */
     static double autoTarget() {
-        return FULL * Math.max(0, Math.min(100, AUTO_POLLEN_PERCENT)) / 100;
+        return percentToTicks(AUTO_POLLEN_PERCENT);
     }
 
     /**
@@ -61,5 +70,9 @@ public final class PollenShotSpeed {
      */
     static double forAutoShooter() {
         return autoTarget() + REDUCTION;
+    }
+
+    static double forWallPreload(boolean blue) {
+        return percentToTicks(blue ? BLUE_WALL_PRELOAD_PERCENT : RED_WALL_PRELOAD_PERCENT) + REDUCTION;
     }
 }

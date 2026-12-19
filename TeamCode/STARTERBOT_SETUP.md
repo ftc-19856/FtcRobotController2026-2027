@@ -54,3 +54,23 @@ doubles instead of shrinking, reverse the sign of that offset.
 `Intake And Return` retains the measured starter-branch target of X = -52.2552
 inches and right Y = +54.5694 inches. Confirm the direction and target at low
 speed after validating both axes with `Odometry Test`.
+
+## Two Flower Auto
+
+Place the rear of the 18-inch robot flush against the end wall. Point the turret
+straight ahead. Measure from the field centerline to the **center of the robot**.
+
+| Driver Station auto | Rear against | Center from midline | Pedro X, Y, heading |
+| --- | --- | --- | --- |
+| Blue Two Flower Auto | Wall opposite the audience | 11 inches toward Blue | 83, 135, 270° |
+| Red Two Flower Auto | Audience wall | 15 inches toward Red | 57, 9, 90° |
+
+Check the start coordinates and wait for Pinpoint READY during INIT. The robot
+fires the preloads before driving. It then moves away from the wall and midline
+before turning toward the first flower. Leave Pedro Turret TeleOp on Automatic
+to use the final position after auto.
+
+The wall shot starts at 60% (1,380 ticks/s) and needs field tuning. Adjust
+`BLUE_WALL_PRELOAD_PERCENT` or `RED_WALL_PRELOAD_PERCENT` in Panels under
+`PollenShotSpeed` before INIT. Both later shots use `AUTO_POLLEN_PERCENT`
+(56% by default).
