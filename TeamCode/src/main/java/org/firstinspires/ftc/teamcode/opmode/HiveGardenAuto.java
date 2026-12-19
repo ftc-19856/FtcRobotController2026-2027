@@ -41,7 +41,7 @@ import static org.firstinspires.ftc.teamcode.opmode.HiveGardenTuning.*;
  * <ol>
  * <li>Shoots the preloads from the alliance shooting pose.</li>
  * <li>Sweeps the four POLLEN out of our GARDEN.</li>
- * <li>Returns to the shooting pose and checks the HIVE with Limelight pipeline 1.</li>
+ * <li>Returns to the shooting pose and checks the HIVE with Limelight pipeline 2.</li>
  * <li>Not tipped: shoots there. Tipped: the other CELL is up now, so it drives around the HIVE
  * to the matching pose on the far side and shoots from there.</li>
  * <li>Switches to pipeline 0 and searches for more POLLEN, only on our side of the field and
@@ -55,7 +55,7 @@ import static org.firstinspires.ftc.teamcode.opmode.HiveGardenTuning.*;
  * field center, the way the team mirrored its other red routes.
  */
 public abstract class HiveGardenAuto extends OpMode {
-    static final int HIVE_PIPELINE_INDEX = 1;
+    static final int HIVE_PIPELINE_INDEX = 2;
     static final double AUTO_LIMIT_SECONDS = 30;
 
     private static final int MAX_TRIM_POINTS = 10;
@@ -152,7 +152,7 @@ public abstract class HiveGardenAuto extends OpMode {
         return decide(frames, framesWithAimedCellTags, AIMED_TAGS_VISIBLE_MEANS_TIPPED);
     }
 
-    /** Goes by whether most fresh pipeline 1 frames show the aimed CELL's tags. */
+    /** Goes by whether most fresh pipeline 2 frames show the aimed CELL's tags. */
     static HiveCheck decide(int frames, int framesWithAimedCellTags, boolean visibleMeansTipped) {
         if (frames < MIN_HIVE_FRAMES) return HiveCheck.NO_DECISION;
         boolean visible = framesWithAimedCellTags * 2 > frames;
@@ -245,7 +245,7 @@ public abstract class HiveGardenAuto extends OpMode {
         telemetry.addData("Flywheel speed", "Trim %+d points | Target %.0f%% (%.0f ticks/s)",
                 trimPoints, target / TICKS_PER_POINT, target);
         telemetry.addLine("D-pad up/down adjusts 1 point. Right/left adjusts 5. X resets.");
-        // Lets the calibrator see what pipeline 1 reports from the starting spot.
+        // Lets the calibrator see what pipeline 2 reports from the starting spot.
         sampleHive();
         showTelemetry();
     }
@@ -397,7 +397,7 @@ public abstract class HiveGardenAuto extends OpMode {
                 }));
     }
 
-    // Counts each fresh pipeline 1 frame once, and whether it shows the aimed CELL's tags.
+    // Counts each fresh pipeline 2 frame once, and whether it shows the aimed CELL's tags.
     private void sampleHive() {
         LLResult result = limelight.getLatestResult();
         if (result == null || result.getPipelineIndex() != HIVE_PIPELINE_INDEX
@@ -530,7 +530,7 @@ public abstract class HiveGardenAuto extends OpMode {
         telemetry.addData("Seconds", "%.1f", timer.seconds());
         telemetry.addData("Hive check", "%s (%d of %d frames show aimed CELL tags)",
                 hiveCheck, hiveFramesWithAimedTags, hiveFrames);
-        telemetry.addData("Pipeline 1 tags seen", lastTagsSeen);
+        telemetry.addData("Pipeline " + HIVE_PIPELINE_INDEX + " tags seen", lastTagsSeen);
         telemetry.addData("Shooting pose", route.shooting);
         telemetry.addData("Other side pose", otherSidePose);
         telemetry.addData("Shot speed", shotSpeed);
