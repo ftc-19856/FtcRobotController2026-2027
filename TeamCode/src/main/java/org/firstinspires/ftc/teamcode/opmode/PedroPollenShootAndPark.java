@@ -95,6 +95,7 @@ public class PedroPollenShootAndPark extends OpMode {
     private final ElapsedTime autoTimer = new ElapsedTime();
     private final ElapsedTime phaseTimer = new ElapsedTime();
     private Follower follower;
+    private FieldPoseMemory poseMemory;
     private Limelight3A limelight;
     private LimelightCameraPreview cameraPreview;
     private DcMotorEx intake;
@@ -191,6 +192,7 @@ public class PedroPollenShootAndPark extends OpMode {
         previousHoldHeadingScale = Constants.foresightConfig.holdPointHeadingScaling.get();
         configureTurnOnlyHolds(Constants.foresightConfig);
         follower = Constants.create(hardwareMap);
+        poseMemory = new FieldPoseMemory(hardwareMap, startingPose().x() > 72);
         follower.holdEnd.set(true);
         follower.setPose(startingPose());
         intake = hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR);
@@ -257,7 +259,7 @@ public class PedroPollenShootAndPark extends OpMode {
 
     @Override
     public void start() {
-        follower.setPose(startingPose());
+        poseMemory.startAuto(follower.localizer, startingPose());
         shootingPose = shootingTargetPose();
         parkPose = parkingPose();
         autoTimer.reset();
@@ -311,6 +313,7 @@ public class PedroPollenShootAndPark extends OpMode {
             Scheduler.execute();
         }
         follower.update();
+        poseMemory.record(follower.pose());
         shooter.update();
         telemetry.addData("Auto revision", AUTO_REVISION);
         telemetry.addData("State", state);
@@ -822,5 +825,6 @@ public class PedroPollenShootAndPark extends OpMode {
             Constants.foresightConfig.holdPointTranslationalScaling.set(previousHoldTranslationScale);
             Constants.foresightConfig.holdPointHeadingScaling.set(previousHoldHeadingScale);
         }
+        if (poseMemory != null) poseMemory.finishAuto();
     }
 }

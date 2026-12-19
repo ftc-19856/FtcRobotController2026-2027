@@ -40,6 +40,45 @@ public class TuningFlywheelControlTest {
         assertTrue(faster - slower > 150);
     }
 
+    @Test public void teleOpSpinUpMatchesSwitchingHivesTwice() {
+        for (double target : new double[]{1382.4, 1351, 1851.5}) {
+            double first = speedAtThreeSeconds(target, false);
+            double switched = speedAtThreeSeconds(target, true);
+            assertEquals(target, first, 3);
+            assertEquals(first, switched, 5);
+        }
+    }
+
+    private double speedAtThreeSeconds(double target, boolean switchTwice) {
+        TuningFlywheelControl control = TuningFlywheelControl.forTeleOp(2300);
+        double speed = 0;
+        for (int i = 0; i < 150; i++) {
+            double requested = switchTwice && i >= 40 && i < 50 ? 1495 : target;
+            double power = control.power(requested, -speed, 0.02);
+            speed += (2300 * power - speed) * 0.08;
+        }
+        return speed;
+    }
+
+    @Test public void accelerationDoesNotBuildCorrectionButBallImpactsDo() {
+        TuningFlywheelControl control = TuningFlywheelControl.forTeleOp(2300);
+        double accelerating = control.power(1400, 1200, 0.02);
+        for (int i = 0; i < 25; i++) {
+            assertEquals(accelerating, control.power(1400, 1200, 0.02), 1e-9);
+        }
+        control.power(1400, 1400, 0.02);
+        assertTrue(control.power(1400, 1200, 0.02) > accelerating);
+        assertEquals(0, control.power(0, 1200, 0.02), 0);
+        assertEquals(accelerating, control.power(1400, 1200, 0.02), 1e-9);
+    }
+
+    @Test public void belowTargetAfterTimeoutCanStillBuildCorrection() {
+        TuningFlywheelControl control = TuningFlywheelControl.forTeleOp(2300);
+        double initial = control.power(1400, 1250, 0.02);
+        for (int i = 0; i < 55; i++) control.power(1400, 1250, 0.02);
+        assertTrue(control.power(1400, 1250, 0.02) > initial);
+    }
+
     private double settle(TuningFlywheelControl control, double target, double speed) {
         for (int i = 0; i < 200; i++) {
             double power = control.power(target, speed, 0.02);

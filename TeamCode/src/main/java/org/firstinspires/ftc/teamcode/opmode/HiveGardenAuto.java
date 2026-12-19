@@ -94,6 +94,7 @@ public abstract class HiveGardenAuto extends OpMode {
     private final ElapsedTime spinTimer = new ElapsedTime();
     private final Gamepad previousButtons = new Gamepad();
     private Follower follower;
+    private FieldPoseMemory poseMemory;
     private DcMotorEx intake;
     private AutoShooter shooter;
     private ShooterSize shooterSize;
@@ -205,6 +206,7 @@ public abstract class HiveGardenAuto extends OpMode {
         route = createPaths();
         map = new HiveSideMap(isBlue());
         follower = Constants.create(hardwareMap);
+        poseMemory = new FieldPoseMemory(hardwareMap, isBlue());
         follower.holdEnd.set(true);
         follower.setPose(route.start);
         intake = hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR);
@@ -253,7 +255,7 @@ public abstract class HiveGardenAuto extends OpMode {
 
     @Override
     public final void start() {
-        follower.setPose(route.start);
+        poseMemory.startAuto(follower.localizer, route.start);
         timer.reset();
         shooter.start(!isBlue(), trimPoints * TICKS_PER_POINT);
         // Pollen opening, set after START like the TeleOps.
@@ -321,6 +323,7 @@ public abstract class HiveGardenAuto extends OpMode {
             Scheduler.execute();
         }
         follower.update();
+        poseMemory.record(follower.pose());
         // With a tuned speed, AutoShooter only regulates the flywheel from here.
         shooter.update();
         showTelemetry();
@@ -574,5 +577,6 @@ public abstract class HiveGardenAuto extends OpMode {
             Constants.foresightConfig.holdPointTranslationalScaling.set(previousHoldTranslationScale);
             Constants.foresightConfig.holdPointHeadingScaling.set(previousHoldHeadingScale);
         }
+        if (poseMemory != null) poseMemory.finishAuto();
     }
 }

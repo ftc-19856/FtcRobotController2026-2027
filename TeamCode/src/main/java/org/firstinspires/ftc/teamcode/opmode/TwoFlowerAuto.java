@@ -23,6 +23,7 @@ public abstract class TwoFlowerAuto extends OpMode {
 
     private final ElapsedTime clock = new ElapsedTime();
     private Follower follower;
+    private FieldPoseMemory poseMemory;
     private GoBildaPinpointDriver pinpoint;
     private DcMotor intake;
     private Servo flower;
@@ -66,6 +67,7 @@ public abstract class TwoFlowerAuto extends OpMode {
         previousBrakeMode = Constants.drivetrainConfig.manualBrakeMode.get();
         Constants.drivetrainConfig.manualBrakeMode.set(true);
         follower = Constants.create(hardwareMap);
+        poseMemory = new FieldPoseMemory(hardwareMap, isBlue());
         follower.holdEnd.set(true);
         follower.setPose(start);
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, RobotConfig.PINPOINT);
@@ -92,7 +94,7 @@ public abstract class TwoFlowerAuto extends OpMode {
             finish("Pinpoint not ready");
             return;
         }
-        follower.setPose(start);
+        poseMemory.startAuto(follower.localizer, start);
         flower.setPosition(RobotConfig.FLOWER_INTAKE_UP);
         shooter.start(true, 0);
         size.set(false);
@@ -105,6 +107,7 @@ public abstract class TwoFlowerAuto extends OpMode {
     @Override public final void loop() {
         if (phase != Phase.DONE) {
             follower.update();
+            poseMemory.record(follower.pose());
             Pose pose = follower.pose();
             if (clock.seconds() >= HiveGardenAuto.AUTO_LIMIT_SECONDS) {
                 finish("30 second stop");
@@ -269,6 +272,7 @@ public abstract class TwoFlowerAuto extends OpMode {
             shooter.stop();
         }
         if (flower != null && phase != Phase.INIT) flower.setPosition(RobotConfig.FLOWER_INTAKE_UP);
+        if (poseMemory != null) poseMemory.finishAuto();
     }
 
     private void showTelemetry() {

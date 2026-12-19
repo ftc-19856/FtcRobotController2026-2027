@@ -24,6 +24,7 @@ public abstract class AlliancePathAuto extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30;
     private final ElapsedTime timer = new ElapsedTime();
     private Follower follower;
+    private FieldPoseMemory poseMemory;
     private AllianceAutonomousPaths route;
     private Command routine;
     private String phase = "INIT";
@@ -37,6 +38,7 @@ public abstract class AlliancePathAuto extends OpMode {
         Scheduler.reset();
         route = createPaths();
         follower = Constants.create(hardwareMap);
+        poseMemory = new FieldPoseMemory(hardwareMap, route.start.x() > 72);
         follower.holdEnd.set(true);
         follower.setPose(route.start);
         showTelemetry();
@@ -55,7 +57,7 @@ public abstract class AlliancePathAuto extends OpMode {
 
     @Override
     public final void start() {
-        follower.setPose(route.start);
+        poseMemory.startAuto(follower.localizer, route.start);
         timer.reset();
         routine = routineCommand(
                 sequential(instant(() -> phase = "PATH 1"),
@@ -84,6 +86,7 @@ public abstract class AlliancePathAuto extends OpMode {
             Scheduler.execute();
         }
         follower.update();
+        poseMemory.record(follower.pose());
         showTelemetry();
     }
 
@@ -114,5 +117,6 @@ public abstract class AlliancePathAuto extends OpMode {
         if (routine != null) Scheduler.cancel(routine);
         Scheduler.reset();
         if (follower != null) finish("STOPPED");
+        if (poseMemory != null) poseMemory.finishAuto();
     }
 }

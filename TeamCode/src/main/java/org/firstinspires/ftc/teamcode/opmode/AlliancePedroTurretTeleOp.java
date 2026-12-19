@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
 import org.firstinspires.ftc.teamcode.RobotConfig;
+import org.firstinspires.ftc.teamcode.opmode.FieldPoseMemory.Source;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.util.Toggle;
 
@@ -35,7 +36,9 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     private TuningFlywheelControl flywheelControl;
     private double previousSpeedUpdate;
     private double speedTrim;
-    private boolean useAutoStart;
+    private FieldPoseMemory poseMemory;
+    private Pose savedPose;
+    private Source poseSource;
     private boolean started;
 
     AlliancePedroTurretTeleOp(String alliance, Pose autoStart, double targetX,
@@ -53,7 +56,9 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         flowerIntake = hardwareMap.tryGet(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO);
         if (flowerIntake instanceof ServoImplEx) ((ServoImplEx) flowerIntake).setPwmDisable();
         super.init();
-        useAutoStart = false;
+        poseMemory = new FieldPoseMemory(hardwareMap, autoStart.x() > 72);
+        savedPose = poseMemory.saved();
+        poseSource = Source.AUTOMATIC;
         started = false;
         intake = hardwareMap.get(DcMotor.class, RobotConfig.INTAKE_MOTOR);
         intake.setPower(0);
@@ -72,23 +77,41 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     @Override
     protected void showStartPose(Pose pose) {
-        if (gamepad1.dpad_up) useAutoStart = true;
-        if (gamepad1.dpad_down) useAutoStart = false;
-        telemetry.addData("Pose source", useAutoStart ? alliance + " auto start" : "Retained Pinpoint pose");
-        telemetry.addData("Retained X / Y / heading (deg)", "%.1f / %.1f / %.1f",
-                pose.x(), pose.y(), Math.toDegrees(pose.heading()));
-        telemetry.addLine("INIT D-pad up: use " + alliance + " auto start. D-pad down: retain pose.");
+        if (gamepad1.dpad_up) poseSource = Source.AUTO_START;
+        if (gamepad1.dpad_down) poseSource = Source.LIVE_PINPOINT;
+        if (gamepad1.dpad_left && savedPose != null) poseSource = Source.SAVED;
+        if (gamepad1.dpad_right) poseSource = Source.AUTOMATIC;
+        Source source = poseSource.resolve(pose, savedPose);
+        telemetry.addData("Pose source", (poseSource == Source.AUTOMATIC ? "Automatic: " : "") + source);
+        showPose("Live Pinpoint", pose);
+        showPose("Saved " + alliance, savedPose);
+        showPose("Selected start", selectedPose(source, pose));
+        telemetry.addLine("INIT D-pad: right automatic | left saved | down live | up " + alliance + " auto start");
+    }
+
+    private void showPose(String label, Pose pose) {
+        if (FieldPoseMemory.valid(pose)) {
+            telemetry.addData(label, "%.1f, %.1f in / %.1f deg", pose.x(), pose.y(),
+                    Math.toDegrees(pose.heading()));
+        } else {
+            telemetry.addData(label, "Unavailable");
+        }
+    }
+
+    private Pose selectedPose(Source source, Pose live) {
+        if (source == Source.SAVED) return savedPose;
+        if (source == Source.AUTO_START) return autoStart;
+        return live;
     }
 
     @Override
     protected boolean initializeFieldPose(PinpointLocalizer localizer) {
-        if (useAutoStart) {
-            localizer.setPose(autoStart);
-            return true;
-        }
-        Pose pose = localizer.pose();
-        return pose.x() > 0 && pose.x() < 144 && pose.y() > 0 && pose.y() < 144
-                && Double.isFinite(pose.heading());
+        Pose live = localizer.pose();
+        poseSource = poseSource.resolve(live, savedPose);
+        Pose selected = selectedPose(poseSource, live);
+        if (!FieldPoseMemory.valid(selected)) return false;
+        if (poseSource != Source.LIVE_PINPOINT) localizer.setPose(selected);
+        return true;
     }
 
     @Override
@@ -99,7 +122,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         if (flowerIntake != null) FlowerIntake.raise(flowerIntake);
         shootingToggle = new Toggle(false, gamepad1.y);
         secondHive = new Toggle(false, gamepad1.b);
-        flywheelControl = new TuningFlywheelControl(FULL_SPEED_TICKS_PER_SECOND);
+        flywheelControl = TuningFlywheelControl.forTeleOp(FULL_SPEED_TICKS_PER_SECOND);
         previousSpeedUpdate = getRuntime();
         speedTrim = 0;
         previousSpeedButtons.copy(gamepad1);
@@ -131,6 +154,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     @Override
     protected void afterAimUpdate(Pose pose, double targetAngle, double actualAngle) {
+        if (hasFieldPose()) poseMemory.record(pose);
         intakeToggle.update(gamepad1.x);
         boolean flowerWasUp = flowerIntakeToggle.get();
         flowerIntakeToggle.update(flowerIntakeTriggerPressed());
@@ -166,6 +190,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         flywheel.setPower(-flywheelControl.power(targetSpeed, encoderSpeed, now - previousSpeedUpdate));
         previousSpeedUpdate = now;
 
+        telemetry.addData("Start pose source", hasFieldPose() ? poseSource : "Pose unavailable");
         telemetry.addData("Hive X / Y", "%.0f / %.0f", hiveX(), hiveY());
         telemetry.addData("Hive distance (in)", Double.isFinite(distance)
                 ? String.format(java.util.Locale.US, "%.1f", distance) : "Unavailable");
@@ -198,5 +223,6 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         if (flywheel != null) flywheel.setPower(0);
         if (started) setBlocker(false);
         super.stop();
+        if (started) poseMemory.save();
     }
 }

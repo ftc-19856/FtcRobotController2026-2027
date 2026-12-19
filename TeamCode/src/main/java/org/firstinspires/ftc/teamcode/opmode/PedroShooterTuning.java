@@ -71,7 +71,7 @@ public final class PedroShooterTuning extends PedroHiveTurretAim {
                 - RobotConfig.PEDRO_SHOOTER_REDUCTION_PERCENT);
         fullSpeed = FULL_SPEED_TICKS_PER_SECOND;
         if (!Double.isFinite(fullSpeed) || fullSpeed <= 0) fullSpeed = 2300;
-        flywheelControl = new TuningFlywheelControl(fullSpeed);
+        flywheelControl = TuningFlywheelControl.forTeleOp(fullSpeed);
         previousSpeedUpdate = getRuntime();
         trial = null;
         savedTrials = 0;

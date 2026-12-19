@@ -72,7 +72,7 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
         super.start();
         fullSpeed = Double.isFinite(FULL_SPEED_TICKS_PER_SECOND) && FULL_SPEED_TICKS_PER_SECOND > 0
                 ? FULL_SPEED_TICKS_PER_SECOND : 2300;
-        control = new TuningFlywheelControl(fullSpeed);
+        control = TuningFlywheelControl.forTeleOp(fullSpeed);
         previousUpdate = getRuntime();
         shooterOn = true;
         intakeOn = false;

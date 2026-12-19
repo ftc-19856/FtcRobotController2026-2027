@@ -74,6 +74,7 @@ public final class PedroPollenAuto extends OpMode {
     private final ElapsedTime autoTimer = new ElapsedTime();
     private final ElapsedTime phaseTimer = new ElapsedTime();
     private Follower follower;
+    private FieldPoseMemory poseMemory;
     private Limelight3A limelight;
     private LimelightCameraPreview cameraPreview;
     private DcMotorEx intake;
@@ -143,6 +144,7 @@ public final class PedroPollenAuto extends OpMode {
         previousHoldHeadingScale = Constants.foresightConfig.holdPointHeadingScaling.get();
         configureTurnOnlyHolds(Constants.foresightConfig);
         follower = Constants.create(hardwareMap);
+        poseMemory = new FieldPoseMemory(hardwareMap, START_X > 72);
         follower.holdEnd.set(true);
         follower.setPose(new Pose(START_X, START_Y, START_HEADING));
         intake = hardwareMap.get(DcMotorEx.class, RobotConfig.INTAKE_MOTOR);
@@ -189,7 +191,7 @@ public final class PedroPollenAuto extends OpMode {
 
     @Override
     public void start() {
-        follower.setPose(new Pose(START_X, START_Y, START_HEADING));
+        poseMemory.startAuto(follower.localizer, new Pose(START_X, START_Y, START_HEADING));
         parkPose = new Pose(PARK_X, PARK_Y, PARK_HEADING);
         autoTimer.reset();
         lastPickupBall = null;
@@ -220,6 +222,7 @@ public final class PedroPollenAuto extends OpMode {
             Scheduler.execute();
         }
         follower.update();
+        poseMemory.record(follower.pose());
         telemetry.addData("State", state);
         telemetry.addData("Seconds", "%.1f", autoTimer.seconds());
         telemetry.addData("Estimated pollen held", "%d / %d", heldPollen, POLLEN_CAPACITY);
@@ -516,5 +519,6 @@ public final class PedroPollenAuto extends OpMode {
             Constants.foresightConfig.holdPointTranslationalScaling.set(previousHoldTranslationScale);
             Constants.foresightConfig.holdPointHeadingScaling.set(previousHoldHeadingScale);
         }
+        if (poseMemory != null) poseMemory.finishAuto();
     }
 }

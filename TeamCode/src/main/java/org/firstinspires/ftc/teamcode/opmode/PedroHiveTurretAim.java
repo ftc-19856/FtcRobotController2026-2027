@@ -40,6 +40,7 @@ public class PedroHiveTurretAim extends OpMode {
     private double targetDegrees;
     private boolean atTravelLimit;
     private boolean poseInitialized;
+    private boolean waitingForPinpoint;
     private String poseStartStatus;
     private Integer calibrationForwardTicks;
     private boolean previousX;
@@ -59,7 +60,8 @@ public class PedroHiveTurretAim extends OpMode {
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, config.name.get());
         localizer = new PinpointLocalizer(hardwareMap, config);
         poseInitialized = false;
-        poseStartStatus = "Restart once Pinpoint shows READY";
+        waitingForPinpoint = false;
+        poseStartStatus = "Waiting for Pinpoint";
         calibrationForwardTicks = null;
         previousX = false;
         previousY = false;
@@ -94,14 +96,21 @@ public class PedroHiveTurretAim extends OpMode {
     public void start() {
         nectarMode = new Toggle(false, shooterSizeButton());
         shooterSize.set(false);
+        // Capture turret zero at START, even if Pinpoint is still starting up.
+        forwardTicks = turret.getCurrentPosition();
+        ticksPerDegree = TURRET_TICKS_PER_DEGREE;
         localizer.update();
+        waitingForPinpoint = true;
+        tryInitializePose();
+    }
+
+    private void tryInitializePose() {
         if (pinpoint.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) return;
+        waitingForPinpoint = false;
         if (!initializeFieldPose(localizer)) {
             poseStartStatus = "Field pose unavailable. Select a known start pose in INIT.";
             return;
         }
-        forwardTicks = turret.getCurrentPosition();
-        ticksPerDegree = TURRET_TICKS_PER_DEGREE;
         targetDegrees = 0;
         atTravelLimit = false;
         poseInitialized = true;
@@ -119,6 +128,7 @@ public class PedroHiveTurretAim extends OpMode {
                 ? (nectarSelected() ? "Nectar" : "Pollen")
                 : "Servo not found: " + RobotConfig.SHOOTER_SIZE_SERVO);
         localizer.update();
+        if (waitingForPinpoint) tryInitializePose();
         Pose pose = localizer.pose();
         String status;
         if (!turretAimEnabled()) {
