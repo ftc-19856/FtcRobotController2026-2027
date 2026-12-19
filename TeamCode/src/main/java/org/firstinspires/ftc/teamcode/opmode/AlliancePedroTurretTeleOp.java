@@ -95,8 +95,8 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     public void start() {
         super.start();
         intakeToggle = new Toggle(false, gamepad1.x);
-        flowerIntakeToggle = new Toggle(false, flowerIntakeTriggerPressed());
-        if (flowerIntake != null) flowerIntake.setPosition(FLOWER_INTAKE_DOWN);
+        flowerIntakeToggle = new Toggle(true, flowerIntakeTriggerPressed());
+        if (flowerIntake != null) flowerIntake.setPosition(FLOWER_INTAKE_UP);
         shootingToggle = new Toggle(false, gamepad1.y);
         secondHive = new Toggle(false, gamepad1.b);
         flywheelControl = new TuningFlywheelControl(FULL_SPEED_TICKS_PER_SECOND);
