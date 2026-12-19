@@ -13,6 +13,8 @@ public final class FlowerPickup {
     public static double STALL_SECONDS = 0.18;
     public static double WIGGLE_UP_SECONDS = 0.30;
     public static double WIGGLE_DOWN_SECONDS = 0.35;
+    // Field correction for Blue's end-wall pickup only. Positive moves toward the midline.
+    public static double BLUE_SECOND_SHIFT_INCHES = 12;
 
     static final double APPROACH_INCHES = 8;
     private static final double CONTACT_DISTANCE = HiveSideMap.FLOWER_RADIUS
@@ -21,14 +23,22 @@ public final class FlowerPickup {
 
     enum Result { MOVING, CONTACT, LIMIT, TIMEOUT }
 
-    // First flower on the alliance wall, second on the end wall.
-    static Pose approach(boolean blue, int index) {
+    // Reach this point with room to turn before sliding into the corrected pickup lane.
+    static Pose staging(boolean blue, int index) {
         double[] flower = HiveSideMap.BLUE_FLOWERS[index];
         double heading = index == 0 ? 0 : -Math.PI / 2;
         double distance = CONTACT_DISTANCE + APPROACH_INCHES;
         Pose point = new Pose(flower[0] - distance * Math.cos(heading),
                 flower[1] - distance * Math.sin(heading), heading);
         return blue ? point : HiveGardenAuto.rotateAboutFieldCenter(point);
+    }
+
+    static Pose approach(boolean blue, int index) {
+        Pose stage = staging(blue, index);
+        if (!blue || index != 1) return stage;
+        // Leave three inches between the square robot and the midline at the largest shift.
+        double shift = Math.max(0, Math.min(12, BLUE_SECOND_SHIFT_INCHES));
+        return new Pose(stage.x() - shift, stage.y(), stage.heading());
     }
 
     private final Pose approach;

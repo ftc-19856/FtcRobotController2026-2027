@@ -70,8 +70,10 @@ straight ahead. Measure from the field centerline to the **center of the robot**
 | Red Two Flower Auto | Audience wall | 15 inches toward Red | 57, 9, 90° |
 
 Wait for Pinpoint READY during INIT. At START the robot moves forward while
-shifting 4 inches away from the midline. It fires the preloads from the
-calibrated position at (87, 120) for Blue or (53, 20) for Red. All three
+shifting 4 inches away from the midline and spinning up the flywheel. It waits
+at the calibrated position, (87, 120) for Blue or (53, 20) for Red, until aimed
+and within 3% of the target speed for 80 ms. If either check still fails six
+seconds after START, the robot skips feeding and heads to park. All three
 batches use `PollenShotSpeed.AUTO_POLLEN_PERCENT` (56% by default).
 
 On each drive to a flower, the shooter stops, the blocker closes, and the
@@ -79,7 +81,17 @@ intake runs in reverse with the arm up to clear any leftover ball. At the
 approach point the intake stops and the arm lowers. The intake then runs
 forward as the robot creeps in and wiggles the arm on contact.
 
+Blue slides from (96, 24) to (84, 24) before the second pickup. It keeps
+facing the end wall until it backs out and slides away from the midline.
+Use `FlowerPickup.BLUE_SECOND_SHIFT_INCHES` in Panels to adjust this correction
+from 0 to 12 inches toward the midline. Red keeps its original pickup positions.
+
 The first flower batch returns to the preload position. The second flower
 batch goes to the tipped side, then the robot parks. The sequence assumes a
 tip after the second batch and does not sense the hive. Leave Pedro Turret
 TeleOp on Automatic to use the final position after auto.
+
+The robot parks at the far end of its loading zone. The front-right wheel
+targets 6 inches from the alliance wall and 5 inches inside the end tape.
+The center targets are (129.87, 24.28, 90°) for Blue and (14.13, 119.72, 270°)
+for Red. Check actual wheel placement and wall clearance on the field.

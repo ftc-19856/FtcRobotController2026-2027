@@ -10,17 +10,22 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.RobotConfig;
-import org.firstinspires.ftc.teamcode.pedro.AllianceAutonomousPaths;
 import org.firstinspires.ftc.teamcode.pedro.BlueAlliancePaths;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.RedAlliancePaths;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Shoot twice at the starting CELL, then shoot the second flower batch at the tipped CELL. */
 public abstract class TwoFlowerAuto extends OpMode {
     private enum Phase { INIT, AIM, FEED, APPROACH, LOWER, CREEP, UP, DOWN, BACK_OUT, PARK, DONE }
     private static final double WALL_EXIT_INCHES = 8;
+    // Front-right axle offsets from robot center, measured from the team's Main Robot CAD.
+    private static final double FRONT_WHEEL_FORWARD = 5.72;
+    private static final double RIGHT_WHEEL_OFFSET = 8.13;
+    private static final double ZONE_DEPTH = 12;
+    private static final double BLUE_ZONE_FAR_Y = 25;
 
     private final ElapsedTime clock = new ElapsedTime();
     private Follower follower;
@@ -31,7 +36,7 @@ public abstract class TwoFlowerAuto extends OpMode {
     private AutoShooter shooter;
     private ShooterSize size;
     private HiveSideMap map;
-    private Pose start, park, approach, goal;
+    private Pose start, park, staging, approach, goal;
     private FlowerPickup pickup;
     private Phase phase;
     private int flowerIndex;
@@ -66,6 +71,19 @@ public abstract class TwoFlowerAuto extends OpMode {
         return new Pose(shotPose(blue, 0).x(), y, wall.heading());
     }
 
+    // Blue faces +Y at the far end of the loading zone. Only the front-right wheel
+    // enters, halfway across the zone and five inches past its end tape. Red mirrors it.
+    static Pose parkPose(boolean blue) {
+        Pose bluePark = new Pose(HiveSideMap.FIELD - ZONE_DEPTH / 2 - RIGHT_WHEEL_OFFSET,
+                BLUE_ZONE_FAR_Y + 5 - FRONT_WHEEL_FORWARD, Math.PI / 2);
+        return blue ? bluePark : HiveGardenAuto.rotateAboutFieldCenter(bluePark);
+    }
+
+    // Finish turning well clear of the second flower, then back into the calibrated shot.
+    static Pose blueFinalTurn() {
+        return new Pose(90, 27, shotPose(true, 2).heading());
+    }
+
     // At the Blue wall the square robot fits with 2 inches to spare, but cannot turn in
     // place. Check its actual projected width here. Elsewhere keep the full turning radius.
     static boolean clearAtWall(boolean blue, Pose pose) {
@@ -73,23 +91,39 @@ public abstract class TwoFlowerAuto extends OpMode {
         if (fromWall < 0 || fromWall > RobotConfig.ROBOT_LENGTH_INCHES / 2 + WALL_EXIT_INCHES) {
             return false;
         }
+        return footprintOnSide(blue, pose);
+    }
+
+    private static boolean footprintOnSide(boolean blue, Pose pose) {
         double halfSpan = (RobotConfig.ROBOT_LENGTH_INCHES * Math.abs(Math.cos(pose.heading()))
                 + RobotConfig.ROBOT_WIDTH_INCHES * Math.abs(Math.sin(pose.heading()))) / 2;
         double toMidline = blue ? pose.x() - HiveSideMap.MIDLINE : HiveSideMap.MIDLINE - pose.x();
         return toMidline >= halfSpan + HiveGardenTuning.MIDLINE_CLEARANCE;
     }
 
+    // The corrected pickup is too close to the line to turn. Only allow a square,
+    // end-wall-facing robot here, with the same physical clearance as at the start.
+    static boolean clearAtSecondFlower(Pose pose, Pose approach) {
+        return pose.y() >= RobotConfig.ROBOT_LENGTH_INCHES / 2 && pose.y() <= approach.y() + 2
+                && Math.abs(HiveGardenAuto.normalize(pose.heading() - approach.heading())) <= Math.toRadians(8)
+                && footprintOnSide(true, pose);
+    }
+
+    private boolean shiftedPickup() {
+        return isBlue() && flowerIndex == 1 && approach != null && approach.x() < staging.x();
+    }
+
     private boolean onOurSide(Pose pose) {
         return map.onOurSide(pose.x())
-                || (phase == Phase.AIM && flowerIndex == 0 && clearAtWall(isBlue(), pose));
+                || (phase == Phase.AIM && flowerIndex == 0 && clearAtWall(isBlue(), pose))
+                || (shiftedPickup() && clearAtSecondFlower(pose, approach));
     }
 
     @Override public final void init() {
         flower = new FlowerIntake(hardwareMap.get(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO));
         map = new HiveSideMap(isBlue());
         start = wallStart(isBlue());
-        AllianceAutonomousPaths paths = isBlue() ? new BlueAlliancePaths() : new RedAlliancePaths();
-        park = paths.park;
+        park = parkPose(isBlue());
         previousBrakeMode = Constants.drivetrainConfig.manualBrakeMode.get();
         Constants.drivetrainConfig.manualBrakeMode.set(true);
         follower = Constants.create(hardwareMap);
@@ -158,7 +192,7 @@ public abstract class TwoFlowerAuto extends OpMode {
                 stopDrive();
                 intake.setPower(0);
                 flower.setUp(true);
-                drive(Phase.BACK_OUT, approach);
+                drive(Phase.BACK_OUT, staging);
             } else {
                 park();
             }
@@ -166,13 +200,19 @@ public abstract class TwoFlowerAuto extends OpMode {
         }
         switch (phase) {
             case AIM:
-                if (arrived(pose) && elapsed >= HiveGardenTuning.SPIN_UP_SECONDS) {
+                boolean aimed = arrived(pose);
+                boolean ready = flowerIndex == 0 ? shooter.readyToFeed(now)
+                        : elapsed >= HiveGardenTuning.SPIN_UP_SECONDS;
+                if (aimed && ready) {
+                    status = flowerIndex == 2 ? "Tipped cell" : "Starting cell";
                     shooter.openBlocker();
                     intake.setPower(1);
                     enter(Phase.FEED);
                 } else if (elapsed >= 6) {
-                    status = "Aim timeout";
+                    status = aimed ? "Shooter speed timeout" : "Aim timeout";
                     park();
+                } else if (aimed && !ready) {
+                    status = "Waiting for shooter speed";
                 }
                 break;
             case FEED:
@@ -185,6 +225,7 @@ public abstract class TwoFlowerAuto extends OpMode {
                     flower.setUp(true);
                     intake.setPower(-1);
                     status = "Outtake to flower " + (flowerIndex + 1);
+                    staging = FlowerPickup.staging(isBlue(), flowerIndex);
                     approach = FlowerPickup.approach(isBlue(), flowerIndex);
                     drive(Phase.APPROACH, approach);
                 }
@@ -218,7 +259,7 @@ public abstract class TwoFlowerAuto extends OpMode {
                     enter(Phase.UP);
                 } else {
                     // No confirmed contact. Don't push harder or wiggle in free space.
-                    drive(Phase.BACK_OUT, approach);
+                    drive(Phase.BACK_OUT, staging);
                 }
                 break;
             case UP:
@@ -229,7 +270,7 @@ public abstract class TwoFlowerAuto extends OpMode {
                 break;
             case DOWN:
                 if (elapsed >= FlowerPickup.WIGGLE_DOWN_SECONDS) {
-                    drive(Phase.BACK_OUT, approach);
+                    drive(Phase.BACK_OUT, staging);
                 }
                 break;
             case BACK_OUT:
@@ -274,13 +315,45 @@ public abstract class TwoFlowerAuto extends OpMode {
             follower.hold(target);
             return;
         }
-        List<Pose> points = map.route(fromWall ? wallExit(isBlue()) : current, target);
+        List<Pose> points = route(next, fromWall ? wallExit(isBlue()) : current, target);
         if (points == null) {
             finish("No route to " + next);
             return;
         }
         if (fromWall) points.add(0, current);
         follower.follow(HiveGardenAuto.pathThrough(points));
+    }
+
+    private List<Pose> route(Phase next, Pose current, Pose target) {
+        if (next == Phase.APPROACH && shiftedPickup()) {
+            List<Pose> points = map.route(current, staging);
+            if (points != null) points.add(target);
+            return points;
+        }
+        if (next == Phase.BACK_OUT && shiftedPickup()) {
+            // Back straight away from the flower, then undo the shift before turning.
+            List<Pose> points = new ArrayList<>();
+            points.add(current);
+            if (Math.hypot(current.x() - approach.x(), current.y() - approach.y()) > 0.5) {
+                points.add(approach);
+            }
+            points.add(target);
+            return points;
+        }
+        if (next == Phase.AIM && isBlue() && flowerIndex == 2) {
+            Pose turn = blueFinalTurn();
+            if (!map.segmentAllowed(turn, target)) return null;
+            List<Pose> points = map.route(current, turn);
+            if (points != null) points.add(target);
+            return points;
+        }
+        if (next == Phase.PARK && shiftedPickup() && !map.onOurSide(current.x())) {
+            // Parking cutoff during the final slide or before the creep.
+            List<Pose> points = map.route(staging, target);
+            if (points != null) points.add(0, current);
+            return points;
+        }
+        return map.route(current, target);
     }
 
     private boolean arrived(Pose pose) {

@@ -6,8 +6,6 @@ import static org.junit.Assert.*;
 import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.RobotConfig;
-import org.firstinspires.ftc.teamcode.pedro.BlueAlliancePaths;
-import org.firstinspires.ftc.teamcode.pedro.RedAlliancePaths;
 import org.junit.Test;
 
 import java.util.List;
@@ -83,23 +81,91 @@ public class TwoFlowerAutoTest {
             HiveSideMap map = new HiveSideMap(blue);
             Pose first = FlowerPickup.approach(blue, 0);
             Pose second = FlowerPickup.approach(blue, 1);
+            Pose staging = FlowerPickup.staging(blue, 1);
             assertTrue(map.canTurnAt(first));
-            assertTrue(map.canTurnAt(second));
+            assertTrue(map.canTurnAt(staging));
             Pose firstContact = forward(first, 8);
             Pose secondContact = forward(second, 8);
             assertEquals(blue ? 128 : 16, firstContact.x(), 1e-6);
             assertEquals(blue ? 96 : 48, firstContact.y(), 1e-6);
-            assertEquals(blue ? 96 : 48, secondContact.x(), 1e-6);
+            assertEquals(blue ? 84 : 48, secondContact.x(), 1e-6);
             assertEquals(blue ? 16 : 128, secondContact.y(), 1e-6);
-            Pose park = blue ? new BlueAlliancePaths().park : new RedAlliancePaths().park;
+            Pose park = TwoFlowerAuto.parkPose(blue);
             Pose[] stops = {TwoFlowerAuto.wallExit(blue), TwoFlowerAuto.shotPose(blue, 0),
                     first, firstContact, first, TwoFlowerAuto.shotPose(blue, 1),
-                    second, secondContact, second, TwoFlowerAuto.shotPose(blue, 2), park};
+                    staging, TwoFlowerAuto.shotPose(blue, 2), park};
             for (int i = 1; i < stops.length; i++) {
                 List<Pose> points = map.route(stops[i - 1], stops[i]);
                 assertNotNull(points);
                 for (int j = 1; j < points.size(); j++) {
                     assertTrue(map.segmentAllowed(points.get(j - 1), points.get(j)));
+                }
+            }
+        }
+    }
+
+    @Test public void onlyBlueSecondPickupSlidesTowardMidlineAndMustStaySquare() {
+        for (boolean blue : new boolean[] {true, false}) {
+            for (int index = 0; index < 2; index++) {
+                Pose staging = FlowerPickup.staging(blue, index);
+                Pose approach = FlowerPickup.approach(blue, index);
+                assertEquals(blue && index == 1 ? 12 : 0, staging.x() - approach.x(), 1e-6);
+                assertEquals(staging.y(), approach.y(), 1e-6);
+                assertEquals(staging.heading(), approach.heading(), 1e-6);
+            }
+        }
+        Pose approach = FlowerPickup.approach(true, 1);
+        for (int i = 0; i <= 24; i++) {
+            assertTrue(TwoFlowerAuto.clearAtSecondFlower(
+                    new Pose(96 - i / 2.0, 24, -Math.PI / 2), approach));
+        }
+        for (int i = 0; i <= 10; i++) {
+            assertTrue(TwoFlowerAuto.clearAtSecondFlower(forward(approach, i), approach));
+        }
+        assertFalse(TwoFlowerAuto.clearAtSecondFlower(new Pose(84, 24, -Math.PI / 4), approach));
+        assertFalse(TwoFlowerAuto.clearAtSecondFlower(new Pose(81, 24, -Math.PI / 2), approach));
+        assertFalse(TwoFlowerAuto.clearAtSecondFlower(new Pose(84, 28, -Math.PI / 2), approach));
+    }
+
+    @Test public void blueTurnsAwayFromTheSecondFlowerBeforeBackingIntoTheShot() {
+        HiveSideMap map = new HiveSideMap(true);
+        Pose stage = FlowerPickup.staging(true, 1);
+        Pose turn = TwoFlowerAuto.blueFinalTurn();
+        Pose shot = TwoFlowerAuto.shotPose(true, 2);
+        assertTrue(map.canTurnAt(turn));
+        assertTrue(map.segmentAllowed(stage, turn));
+        assertTrue(map.segmentAllowed(turn, shot));
+        assertEquals(shot.heading(), turn.heading(), 1e-6);
+        assertTrue(turn.y() > shot.y());
+    }
+
+    @Test public void parkPutsOnlyFrontRightWheelHalfwayIntoFarEndAndClearsWall() {
+        for (boolean blue : new boolean[]{true, false}) {
+            Pose park = TwoFlowerAuto.parkPose(blue);
+            for (int dx : new int[]{-1, 0, 1}) {
+                for (int dy : new int[]{-1, 0, 1}) {
+                    for (int angle : new int[]{-4, 0, 4}) {
+                        Pose p = new Pose(park.x() + dx * 1.5, park.y() + dy * 1.5,
+                                park.heading() + Math.toRadians(angle));
+                        double c = Math.cos(p.heading()), s = Math.sin(p.heading());
+                        double halfSpan = (Math.abs(c) * RobotConfig.ROBOT_LENGTH_INCHES
+                                + Math.abs(s) * RobotConfig.ROBOT_WIDTH_INCHES) / 2;
+                        assertTrue((blue ? 144 - p.x() : p.x()) - halfSpan > 2.9);
+                        for (double f : new double[]{5.72, -7.50}) {
+                            for (double left : new double[]{8.17, -8.13}) {
+                                double x = p.x() + c * f - s * left;
+                                double y = p.y() + s * f + c * left;
+                                double wallGap = blue ? 144 - x : x;
+                                double fromFarEnd = blue ? y - 25 : 119 - y;
+                                boolean frontRight = f > 0 && left < 0;
+                                assertEquals(frontRight, wallGap < 12 && fromFarEnd > 0 && fromFarEnd < 23);
+                                if (frontRight && dx == 0 && dy == 0 && angle == 0) {
+                                    assertEquals(6, wallGap, 1e-6);
+                                    assertEquals(5, fromFarEnd, 1e-6);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
