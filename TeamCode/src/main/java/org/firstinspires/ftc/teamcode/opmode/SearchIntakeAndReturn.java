@@ -202,6 +202,7 @@ public final class SearchIntakeAndReturn extends OpMode {
 
     @Override
     public void start() {
+        FieldPoseMemory.forgetBoth(hardwareMap); // This auto doesn't know its field position.
         insideTimer.reset();
         runTimer.reset();
         ballsCollected = 0;

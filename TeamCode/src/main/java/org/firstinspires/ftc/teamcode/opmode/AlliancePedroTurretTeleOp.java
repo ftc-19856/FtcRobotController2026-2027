@@ -19,6 +19,7 @@ import org.firstinspires.ftc.teamcode.util.Toggle;
 abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     private static final double FULL_SPEED_TICKS_PER_SECOND = TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND;
     private static final float FLOWER_INTAKE_TRIGGER_THRESHOLD = 0.5f;
+    private static final double POSE_LOG_SECONDS = 0.25;
 
     private final String alliance;
     private final Pose autoStart;
@@ -41,8 +42,13 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     private TuningFlywheelControl flywheelControl;
     private double previousSpeedUpdate;
     private double speedTrim;
+    private double lastPoseLog = Double.NEGATIVE_INFINITY;
     private FieldPoseMemory poseMemory;
     private Pose savedPose;
+    private Pose lastAutoStart;
+    private boolean previousLost;
+    private boolean lostMarked;
+    private double startTime;
     private Source poseSource;
     private TeleOpDriveMode driveMode;
     private double imuOffset;
@@ -66,6 +72,9 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         driveMode = new TeleOpDriveMode(gamepad1);
         poseMemory = new FieldPoseMemory(hardwareMap, autoStart.x() > 72);
         savedPose = poseMemory.saved();
+        lastAutoStart = poseMemory.autoStart(autoStart);
+        previousLost = poseMemory.lost();
+        lostMarked = false;
         poseSource = Source.AUTOMATIC;
         started = false;
         intake = hardwareMap.get(DcMotor.class, RobotConfig.INTAKE_MOTOR);
@@ -89,7 +98,10 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         if (gamepad1.dpad_down) poseSource = Source.LIVE_PINPOINT;
         if (gamepad1.dpad_left && savedPose != null) poseSource = Source.SAVED;
         if (gamepad1.dpad_right) poseSource = Source.AUTOMATIC;
-        Source source = poseSource.resolve(pose, savedPose);
+        Source source = poseSource.resolve(pose, savedPose, previousLost);
+        if (previousLost && source == Source.AUTO_START) {
+            telemetry.addLine("POSITION WAS LOST: park on the auto start mark, then START.");
+        }
         telemetry.addData("Pose source", (poseSource == Source.AUTOMATIC ? "Automatic: " : "") + source);
         showPose("Live Pinpoint", pose);
         showPose("Saved " + alliance, savedPose);
@@ -113,24 +125,31 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     private Pose selectedPose(Source source, Pose live) {
         if (source == Source.SAVED) return savedPose;
-        if (source == Source.AUTO_START) return autoStart;
+        if (source == Source.AUTO_START) return lastAutoStart;
         return live;
     }
 
     @Override
-    protected boolean initializeFieldPose(PinpointLocalizer localizer) {
+    protected Pose initializeFieldPose(PinpointLocalizer localizer) {
         Pose live = localizer.pose();
-        poseSource = poseSource.resolve(live, savedPose);
+        poseSource = poseSource.resolve(live, savedPose, previousLost);
+        // A late Pinpoint must not be told the robot is still where it was at START.
+        if (poseSource != Source.LIVE_PINPOINT
+                && getRuntime() - startTime > FieldPoseCheck.HOLD_SECONDS) return null;
         Pose selected = selectedPose(poseSource, live);
-        if (!FieldPoseMemory.valid(selected)) return false;
+        if (!FieldPoseMemory.valid(selected)) return null;
         if (poseSource != Source.LIVE_PINPOINT) localizer.setPose(selected);
-        return true;
+        poseMemory.clearLost();
+        Log.i("TeleOpPose", String.format(java.util.Locale.US, "%s START source %s at %.1f/%.1f/%.1fdeg",
+                alliance, poseSource, selected.x(), selected.y(), Math.toDegrees(selected.heading())));
+        return selected;
     }
 
     @Override
     public void start() {
         flowerIntake = FlowerIntake.startTeleOp(flowerServo);
         logFlowerCommand();
+        startTime = getRuntime();
         super.start();
         drive.resetYaw();
         imuOffset = 0;
@@ -153,9 +172,6 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         shootingToggle.update(gamepad1.y);
         super.loop();
     }
-
-    @Override
-    protected boolean turretAimEnabled() { return shootingToggle != null && shootingToggle.get(); }
 
     @Override
     protected void driveRobot(Pose pose) {
@@ -202,7 +218,17 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     @Override
     protected void afterAimUpdate(Pose pose, double targetAngle, double actualAngle) {
-        if (hasFieldPose()) poseMemory.record(pose);
+        // Save only fresh, accepted readings, never a stand-in during a dropout.
+        if (fieldPoseTrusted()) poseMemory.record(pose);
+        // Driving without a position makes the saved pose stale, even if Pinpoint may come back.
+        if (hasFieldPose() == lostMarked) {
+            lostMarked = !lostMarked;
+            if (lostMarked) poseMemory.markLost();
+            else poseMemory.clearLost();
+        }
+        if (fieldPositionLost()) {
+            telemetry.addLine("POSITION LOST: drive to the auto start mark and restart TeleOp.");
+        }
         intakeToggle.update(gamepad1.x);
         flowerIntakeToggle.update(flowerIntakeTriggerPressed());
         boolean flowerIsUp = flowerIntakeToggle.get();
@@ -244,6 +270,12 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
                     alliance, hiveX(), hiveY(), distance, targetSpeed, Math.abs(encoderSpeed), power));
         }
         setBlocker(open);
+        if (now - lastPoseLog >= POSE_LOG_SECONDS) {
+            lastPoseLog = now;
+            Log.i("TeleOpPose", String.format(java.util.Locale.US,
+                    "%s source %s | %s | shooter target %.0f actual %.0f | distance %.1f",
+                    alliance, poseSource, poseAndTurretLog(), targetSpeed, Math.abs(encoderSpeed), distance));
+        }
         telemetry.addData("Blocker", open ? "Open" : requested ? "Waiting for wheel speed, hold A" : "Closed");
         telemetry.addData("Start pose source", hasFieldPose() ? poseSource : "Pose unavailable");
         telemetry.addData("Hive X / Y", "%.0f / %.0f", hiveX(), hiveY());
@@ -261,7 +293,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         }
         telemetry.addLine("X intake | Hold LB reverse | Hold A to feed at speed");
         telemetry.addLine("RT toggle flower intake | RB switch pollen / nectar");
-        telemetry.addLine("Y toggle shooter and turret aim | B switch hive");
+        telemetry.addLine("Y toggle shooter (turret always aims) | B switch hive");
         telemetry.addLine("D-pad up/down: shooter trim +/-5 points. Left/right: +/-1 point.");
     }
 

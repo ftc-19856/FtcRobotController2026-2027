@@ -73,6 +73,8 @@ final class AutoShooter {
         this.trimTicksPerSecond = trimTicksPerSecond;
         tunedTarget = Math.max(0, Math.min(TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND,
                 baseTarget + trimTicksPerSecond));
+        // Autos start with the turret straight ahead; TeleOp needs that angle after it turns.
+        TurretZero.atStart(turret.getCurrentPosition(), PedroHiveTurretAim.TURRET_TICKS_PER_DEGREE);
         if (holdTurret) {
             turret.setTargetPosition(turret.getCurrentPosition());
             turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);

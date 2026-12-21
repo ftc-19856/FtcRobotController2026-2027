@@ -55,6 +55,7 @@ public final class IntakeAndReturn extends OpMode {
 
     @Override
     public void start() {
+        FieldPoseMemory.forgetBoth(hardwareMap); // This auto doesn't know its field position.
         state = State.DRIVE_TO_BALL;
         stateTimer.reset();
     }

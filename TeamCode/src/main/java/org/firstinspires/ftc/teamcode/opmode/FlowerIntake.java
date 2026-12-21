@@ -35,6 +35,7 @@ final class FlowerIntake {
     private double commandedPosition = Double.NaN;
 
     static FlowerIntake raiseIfPresent(HardwareMap hardwareMap) {
+        FieldPosePreferences.install(hardwareMap.appContext);
         return new FlowerIntake(hardwareMap.tryGet(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO));
     }
 

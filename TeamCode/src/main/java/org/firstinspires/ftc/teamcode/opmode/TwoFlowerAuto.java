@@ -152,6 +152,7 @@ public abstract class TwoFlowerAuto extends OpMode {
     @Override public final void start() {
         clock.reset();
         if (pinpoint.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) {
+            FieldPoseMemory.forgetBoth(); // The robot is on its start mark, not the saved pose.
             finish("Pinpoint not ready");
             return;
         }
