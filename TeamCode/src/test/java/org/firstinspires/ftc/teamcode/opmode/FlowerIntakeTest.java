@@ -11,9 +11,12 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import static org.firstinspires.ftc.teamcode.RobotConfig.FLOWER_INTAKE_DOWN;
+import static org.firstinspires.ftc.teamcode.RobotConfig.FLOWER_INTAKE_UP;
 import static org.junit.Assert.*;
 
 public class FlowerIntakeTest {
+    private static final double MIDPOINT = (FLOWER_INTAKE_DOWN + FLOWER_INTAKE_UP) / 2;
     private final boolean originalUp = FlowerIntake.store.flowerUp();
 
     @Before public void defaultToUp() { FlowerIntake.store.saveFlowerUp(true); }
@@ -28,16 +31,24 @@ public class FlowerIntakeTest {
                 });
     }
 
+    @Test public void fiveTurnServoMoves300DegreesFromFullRight() {
+        double downPulse = 600 + 1800 * FLOWER_INTAKE_DOWN;
+        double upPulse = 600 + 1800 * FLOWER_INTAKE_UP;
+        assertEquals(2400, upPulse, 1e-6);
+        assertEquals(300, (upPulse - downPulse) * 0.90, 1e-6);
+    }
+
     @Test public void autonomousKeepsItsMidpointAndFastWiggle() {
         List<Double> positions = new ArrayList<>();
         FlowerIntake auto = new FlowerIntake(recordPositions(positions));
         auto.advance(0.29);
-        assertEquals(Arrays.asList(0.5), positions);
+        assertEquals(Arrays.asList(MIDPOINT), positions);
         auto.advance(0.30);
         auto.advance(0.60);
         auto.setUp(false);
         auto.setUp(true);
-        assertEquals(Arrays.asList(0.5, 1.0, 0.0, 1.0), positions);
+        assertEquals(Arrays.asList(MIDPOINT, FLOWER_INTAKE_UP, FLOWER_INTAKE_DOWN, FLOWER_INTAKE_UP),
+                positions);
     }
 
     @Test public void teleOpMatchesAutoStartupWithoutAFullDownCommand() {
@@ -46,16 +57,16 @@ public class FlowerIntakeTest {
         FlowerIntake tele = FlowerIntake.startTeleOp(recordPositions(telePositions));
         FlowerIntake auto = new FlowerIntake(recordPositions(autoPositions));
         assertTrue(tele.moving());
-        assertEquals(0.5, tele.commandedPosition(), 0);
+        assertEquals(MIDPOINT, tele.commandedPosition(), 0);
         tele.advance(0.29);
         auto.advance(0.29);
-        assertEquals(Arrays.asList(0.5), telePositions);
+        assertEquals(Arrays.asList(MIDPOINT), telePositions);
         tele.advance(0.30);
         auto.advance(0.30);
         tele.advance(2);
-        assertEquals(Arrays.asList(0.5, 1.0), telePositions);
+        assertEquals(Arrays.asList(MIDPOINT, FLOWER_INTAKE_UP), telePositions);
         assertEquals(autoPositions, telePositions);
-        assertEquals(1.0, tele.commandedPosition(), 0);
+        assertEquals(FLOWER_INTAKE_UP, tele.commandedPosition(), 0);
         assertFalse(tele.moving());
     }
 
@@ -66,11 +77,12 @@ public class FlowerIntakeTest {
         flower.setUp(false);
         flower.setUp(false);
         flower.advance(0.29);
-        assertEquals(Arrays.asList(0.5, 1.0, 0.5), positions);
+        assertEquals(Arrays.asList(MIDPOINT, FLOWER_INTAKE_UP, MIDPOINT), positions);
         flower.advance(0.3);
         flower.setUp(true);
         flower.advance(1);
-        assertEquals(Arrays.asList(0.5, 1.0, 0.5, 0.0, 0.5, 1.0), positions);
+        assertEquals(Arrays.asList(MIDPOINT, FLOWER_INTAKE_UP, MIDPOINT, FLOWER_INTAKE_DOWN, MIDPOINT,
+                FLOWER_INTAKE_UP), positions);
     }
 
     @Test public void latestTriggerSelectionWinsDuringTheMidpointWait() {
@@ -81,7 +93,8 @@ public class FlowerIntakeTest {
         flower.setUp(true);
         flower.setUp(false);
         flower.advance(0.3);
-        assertEquals(Arrays.asList(0.5, 0.0, 0.5, 0.0), positions);
+        assertEquals(Arrays.asList(MIDPOINT, FLOWER_INTAKE_DOWN, MIDPOINT, FLOWER_INTAKE_DOWN),
+                positions);
     }
 
     @Test public void teleOpRestoresTheAutoTargetAndKeepsTheNextDriverSelection() {
@@ -92,7 +105,7 @@ public class FlowerIntakeTest {
         FlowerIntake tele = FlowerIntake.startTeleOp(recordPositions(positions));
         assertFalse(tele.targetUp());
         tele.advance(0.3);
-        assertEquals(Arrays.asList(0.5, 0.0), positions);
+        assertEquals(Arrays.asList(MIDPOINT, FLOWER_INTAKE_DOWN), positions);
 
         // A stop while passing through midpoint must remember the destination.
         tele.setUp(true);
@@ -100,7 +113,7 @@ public class FlowerIntakeTest {
         FlowerIntake restarted = FlowerIntake.startTeleOp(recordPositions(positions));
         assertTrue(restarted.targetUp());
         restarted.advance(0.3);
-        assertEquals(1, restarted.commandedPosition(), 0);
+        assertEquals(FLOWER_INTAKE_UP, restarted.commandedPosition(), 0);
     }
 
     @Test public void autoAlwaysRaisesAtInitEvenIfTeleOpFinishedDown() {
@@ -110,7 +123,7 @@ public class FlowerIntakeTest {
         assertFalse(FlowerIntake.store.flowerUp());
         FlowerIntake auto = new FlowerIntake(recordPositions(new ArrayList<>()));
         auto.advance(0.3);
-        assertEquals(1, auto.commandedPosition(), 0);
+        assertEquals(FLOWER_INTAKE_UP, auto.commandedPosition(), 0);
         assertTrue(FlowerIntake.store.flowerUp());
     }
 

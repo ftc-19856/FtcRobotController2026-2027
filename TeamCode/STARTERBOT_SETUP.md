@@ -33,7 +33,7 @@ and A toggles the optional intake motor.
 Blue and Red Pedro Turret share the last flower arm target with autonomous.
 Auto INIT always raises the arm and saves **Up**. TeleOp INIT shows the saved
 target and leaves the servo unpowered. The arm can sag during that time.
-At START the servo moves to the midpoint (0.50) for 0.30 seconds, then to the
+At START the servo moves halfway between Up and Down for 0.30 seconds, then to the
 saved target (up by default). RT toggles the target through the same midpoint.
 The target survives a Robot Controller restart. The Driver Station's **Flower
 command** and the `TeleOpFlower` log show the requested position. The servo
