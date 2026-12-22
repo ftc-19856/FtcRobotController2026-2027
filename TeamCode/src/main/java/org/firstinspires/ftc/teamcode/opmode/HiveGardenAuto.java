@@ -42,8 +42,8 @@ import static org.firstinspires.ftc.teamcode.opmode.HiveGardenTuning.*;
  * <li>Shoots the preloads from the alliance shooting pose.</li>
  * <li>Sweeps the four POLLEN out of our GARDEN.</li>
  * <li>Returns to the shooting pose and checks the HIVE with Limelight pipeline 2.</li>
- * <li>Not tipped: shoots there. Tipped: the other CELL is up now, so it drives around the HIVE
- * to the matching pose on the far side and shoots from there.</li>
+ * <li>Sees any of our HIVE's tags: this is the right side, so it shoots there. Sees none: the
+ * HIVE has tipped, so it drives around to the matching pose on the far side and shoots there.</li>
  * <li>Switches to pipeline 0 and searches for more POLLEN, only on our side of the field and
  * keeping clear of the HIVE legs ({@link OwnSidePollenSearch}, {@link HiveSideMap}).</li>
  * <li>At {@link HiveGardenTuning#PARK_START_SECONDS} it drives around the HIVE to the LOADING
@@ -74,10 +74,10 @@ public abstract class HiveGardenAuto extends OpMode {
     static final double RED_HIVE_X = 57, RED_UP_CELL_Y = 57, RED_OTHER_CELL_Y = 83;
 
     // AprilTag IDs from manual 9.9: blue rear CELL 42-45, blue audience CELL 38-41,
-    // red rear CELL 30-33, red audience CELL 34-37. Each alliance aims at the CELL that
-    // starts up: blue rear, red audience. See HiveGardenTuning for the tipped rule.
-    static final int[] BLUE_AIMED_CELL_TAGS = {42, 43, 44, 45};
-    static final int[] RED_AIMED_CELL_TAGS = {34, 35, 36, 37};
+    // red rear CELL 30-33, red audience CELL 34-37. Either CELL of our own HIVE counts. The
+    // other alliance's HIVE is behind ours, so its tags say nothing about our side.
+    static final int BLUE_FIRST_TAG = 38, BLUE_LAST_TAG = 45;
+    static final int RED_FIRST_TAG = 30, RED_LAST_TAG = 37;
     private static final double MAX_FRAME_AGE_MS = 150;
 
     // Blue GARDEN and detour waypoints, built from the Panels values when called.
@@ -115,7 +115,7 @@ public abstract class HiveGardenAuto extends OpMode {
     // The HIVE tipped too late to go around, so the robot is still full.
     private boolean keptPollen;
     private int hiveFrames;
-    private int hiveFramesWithAimedTags;
+    private int hiveFramesWithOurTags;
     private double lastFrameTimestamp = Double.NaN;
     private String lastTagsSeen = "none";
     private Double previousHoldTranslationScale;
@@ -150,23 +150,16 @@ public abstract class HiveGardenAuto extends OpMode {
         return new Pose(shooting.x(), y, normalize(heading));
     }
 
-    static HiveCheck decide(int frames, int framesWithAimedCellTags) {
-        return decide(frames, framesWithAimedCellTags, AIMED_TAGS_VISIBLE_MEANS_TIPPED);
+    /** Our HIVE's tags in view mean this is the side to shoot at; none mean it has tipped. */
+    static HiveCheck decide(int frames, int framesWithOurTags) {
+        if (framesWithOurTags >= MIN_TAG_FRAMES) return HiveCheck.NOT_TIPPED;
+        return frames < MIN_HIVE_FRAMES ? HiveCheck.NO_DECISION : HiveCheck.TIPPED;
     }
 
-    /** Goes by whether most fresh pipeline 2 frames show the aimed CELL's tags. */
-    static HiveCheck decide(int frames, int framesWithAimedCellTags, boolean visibleMeansTipped) {
-        if (frames < MIN_HIVE_FRAMES) return HiveCheck.NO_DECISION;
-        boolean visible = framesWithAimedCellTags * 2 > frames;
-        return visible == visibleMeansTipped ? HiveCheck.TIPPED : HiveCheck.NOT_TIPPED;
-    }
-
-    static boolean showsAimedCell(List<Integer> ids, List<Double> areas, int[] aimedTags) {
+    static boolean showsOurHive(List<Integer> ids, List<Double> areas, boolean blue) {
+        int first = blue ? BLUE_FIRST_TAG : RED_FIRST_TAG, last = blue ? BLUE_LAST_TAG : RED_LAST_TAG;
         for (int i = 0; i < ids.size(); i++) {
-            if (areas.get(i) < MIN_TAG_AREA_PERCENT) continue;
-            for (int tag : aimedTags) {
-                if (ids.get(i) == tag) return true;
-            }
+            if (areas.get(i) >= MIN_TAG_AREA_PERCENT && ids.get(i) >= first && ids.get(i) <= last) return true;
         }
         return false;
     }
@@ -279,7 +272,7 @@ public abstract class HiveGardenAuto extends OpMode {
                     spinUp();
                 }),
                 lazy(() -> driveTo(shootingPose, SETTLE_TIMEOUT_SECONDS)),
-                // 4. Is the CELL we aim at still up?
+                // 4. Are we still aiming at the right side of the HIVE?
                 lazy(this::checkHive),
                 // 5. Shoot here, or go around the HIVE and shoot from the other side.
                 lazy(this::shootAfterCheck),
@@ -391,20 +384,20 @@ public abstract class HiveGardenAuto extends OpMode {
     private Command checkHive() {
         phase = "CHECKING HIVE";
         hiveFrames = 0;
-        hiveFramesWithAimedTags = 0;
+        hiveFramesWithOurTags = 0;
         return sequential(
                 instant(() -> follower.hold(shootingPose)),
                 race(
                         Command.build().setExecute(this::sampleHive).setDone(() -> false),
                         waitMs(HIVE_CHECK_SECONDS * 1000)),
                 instant(() -> {
-                    hiveCheck = decide(hiveFrames, hiveFramesWithAimedTags);
+                    hiveCheck = decide(hiveFrames, hiveFramesWithOurTags);
                     // Done with the HIVE; the search needs the POLLEN pipeline.
                     limelight.pipelineSwitch(RobotConfig.POLLEN_PIPELINE_INDEX);
                 }));
     }
 
-    // Counts each fresh pipeline 2 frame once, and whether it shows the aimed CELL's tags.
+    // Counts each fresh pipeline 2 frame once, and whether it shows any of our HIVE's tags.
     private void sampleHive() {
         LLResult result = limelight.getLatestResult();
         if (result == null || result.getPipelineIndex() != HIVE_PIPELINE_INDEX
@@ -424,8 +417,8 @@ public abstract class HiveGardenAuto extends OpMode {
         }
         lastTagsSeen = ids.isEmpty() ? "none" : ids.toString();
         hiveFrames++;
-        if (showsAimedCell(ids, areas, isBlue() ? BLUE_AIMED_CELL_TAGS : RED_AIMED_CELL_TAGS)) {
-            hiveFramesWithAimedTags++;
+        if (showsOurHive(ids, areas, isBlue())) {
+            hiveFramesWithOurTags++;
         }
     }
 
@@ -435,7 +428,7 @@ public abstract class HiveGardenAuto extends OpMode {
             return lazy(this::shoot);
         }
         if (timer.seconds() > LAST_DETOUR_START_SECONDS) {
-            // A tipped CELL points down; keep the pollen for TELEOP instead.
+            // Aiming at the wrong side; keep the pollen for TELEOP instead.
             return instant(() -> {
                 shooter.finishShooting();
                 phase = "TIPPED, NO TIME TO GO AROUND: KEEPING POLLEN";
@@ -535,8 +528,8 @@ public abstract class HiveGardenAuto extends OpMode {
         telemetry.addData("Phase", phase);
         telemetry.addData("Stop reason", stopReason);
         telemetry.addData("Seconds", "%.1f", timer.seconds());
-        telemetry.addData("Hive check", "%s (%d of %d frames show aimed CELL tags)",
-                hiveCheck, hiveFramesWithAimedTags, hiveFrames);
+        telemetry.addData("Hive check", "%s (%d of %d frames show our HIVE's tags)",
+                hiveCheck, hiveFramesWithOurTags, hiveFrames);
         telemetry.addData("Pipeline " + HIVE_PIPELINE_INDEX + " tags seen", lastTagsSeen);
         telemetry.addData("Shooting pose", route.shooting);
         telemetry.addData("Other side pose", otherSidePose);

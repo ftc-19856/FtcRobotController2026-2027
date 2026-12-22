@@ -45,12 +45,10 @@ public final class HiveGardenTuning {
     // feed finish at least 1s before PARK_START_SECONDS.
     public static double LAST_DETOUR_START_SECONDS = 15;
 
-    // HIVE check on Limelight pipeline 2. The AprilTags are on the underside of each CELL.
-    // The HIVE is a seesaw, so while the CELL we aim at is up its underside tilts toward our
-    // side of the field and the camera should see its tags; once it tips the underside turns
-    // away. NOT TESTED: watch "Pipeline 2 tags seen" in INIT with the HIVE both ways and
-    // flip this if it is backwards.
-    public static boolean AIMED_TAGS_VISIBLE_MEANS_TIPPED = false;
+    // HIVE check on Limelight pipeline 2. The camera only sees the tags on the side of the HIVE
+    // that is down, and seeing any of our HIVE's tags means we are aiming at the right side
+    // (team, 12-22). Seen in this many frames counts, so a tag that flickers in poor light does.
+    public static int MIN_TAG_FRAMES = 2;
     public static double MIN_TAG_AREA_PERCENT = 0.05;
     public static double HIVE_CHECK_SECONDS = 0.5;
     public static int MIN_HIVE_FRAMES = 3;

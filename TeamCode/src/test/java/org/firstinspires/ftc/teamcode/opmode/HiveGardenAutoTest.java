@@ -52,25 +52,29 @@ public class HiveGardenAutoTest {
         assertEquals(0, HiveGardenAuto.normalize(bearing - otherBearing), 1e-6);
     }
 
-    @Test public void decidesOnlyFromEnoughFramesByMajority() {
-        assertEquals(HiveGardenAuto.HiveCheck.NO_DECISION, HiveGardenAuto.decide(2, 2, true));
-        assertEquals(HiveGardenAuto.HiveCheck.NO_DECISION, HiveGardenAuto.decide(0, 0, false));
-        assertEquals(HiveGardenAuto.HiveCheck.TIPPED, HiveGardenAuto.decide(5, 3, true));
-        assertEquals(HiveGardenAuto.HiveCheck.NOT_TIPPED, HiveGardenAuto.decide(4, 2, true));
-        assertEquals(HiveGardenAuto.HiveCheck.NOT_TIPPED, HiveGardenAuto.decide(5, 3, false));
-        assertEquals(HiveGardenAuto.HiveCheck.TIPPED, HiveGardenAuto.decide(5, 0, false));
+    @Test public void anyOfOurTagsMeansShootHereAndNoneMeansGoAround() {
+        assertEquals(HiveGardenAuto.HiveCheck.NOT_TIPPED, HiveGardenAuto.decide(10, 10));
+        assertEquals(HiveGardenAuto.HiveCheck.NOT_TIPPED, HiveGardenAuto.decide(10, 2));
+        assertEquals(HiveGardenAuto.HiveCheck.TIPPED, HiveGardenAuto.decide(10, 1));
+        assertEquals(HiveGardenAuto.HiveCheck.TIPPED, HiveGardenAuto.decide(3, 0));
+        assertEquals(HiveGardenAuto.HiveCheck.NO_DECISION, HiveGardenAuto.decide(2, 0));
+        assertEquals(HiveGardenAuto.HiveCheck.NO_DECISION, HiveGardenAuto.decide(0, 0));
     }
 
-    @Test public void onlyLargeEnoughAimedCellTagsCount() {
+    @Test public void eitherSideOfOurHiveCountsButNotTheOtherAlliances() {
         double big = HiveGardenTuning.MIN_TAG_AREA_PERCENT * 2;
         double small = HiveGardenTuning.MIN_TAG_AREA_PERCENT / 2;
-        int[] blue = HiveGardenAuto.BLUE_AIMED_CELL_TAGS;
-        assertTrue(HiveGardenAuto.showsAimedCell(Arrays.asList(38, 43), Arrays.asList(big, big), blue));
-        assertFalse(HiveGardenAuto.showsAimedCell(Arrays.asList(43), Arrays.asList(small), blue));
-        assertFalse(HiveGardenAuto.showsAimedCell(Arrays.asList(38, 34), Arrays.asList(big, big), blue));
-        assertFalse(HiveGardenAuto.showsAimedCell(Collections.emptyList(), Collections.emptyList(), blue));
-        assertTrue(HiveGardenAuto.showsAimedCell(Arrays.asList(36), Arrays.asList(big),
-                HiveGardenAuto.RED_AIMED_CELL_TAGS));
+        for (int tag = 28; tag <= 47; tag++) {
+            assertEquals(tag >= 38 && tag <= 45,
+                    HiveGardenAuto.showsOurHive(Arrays.asList(tag), Arrays.asList(big), true));
+            assertEquals(tag >= 30 && tag <= 37,
+                    HiveGardenAuto.showsOurHive(Arrays.asList(tag), Arrays.asList(big), false));
+        }
+        // The team's 12-22 picture.
+        assertTrue(HiveGardenAuto.showsOurHive(Arrays.asList(38, 39), Arrays.asList(big, big), true));
+        assertTrue(HiveGardenAuto.showsOurHive(Arrays.asList(34, 43), Arrays.asList(big, big), true));
+        assertFalse(HiveGardenAuto.showsOurHive(Arrays.asList(43), Arrays.asList(small), true));
+        assertFalse(HiveGardenAuto.showsOurHive(Collections.emptyList(), Collections.emptyList(), true));
     }
 
     // Every fixed leg the auto drives, for one alliance, written as blue then mirrored for red.
