@@ -41,9 +41,17 @@ public class TurretSettleTest {
         assertFalse(settle.rest(-332, -332, 0.7));
     }
 
-    @Test public void slowsDownNearTheTargetButNeverStallsShort() {
-        assertEquals(1, TurretSettle.powerFraction(-332, -100), 0);
-        assertEquals(0.5, TurretSettle.powerFraction(-332, -302), 1e-9);
-        assertEquals(1.0 / 3, TurretSettle.powerFraction(-332, -331), 1e-9);
+    @Test public void aimingKeepsTheOriginalPowerCloseToTheTarget() {
+        assertEquals(0.15, TurretSettle.movementPower(-332, -272, true), 1e-9);
+        assertEquals(0.075, TurretSettle.movementPower(-332, -302, true), 1e-9);
+        assertEquals(0.05, TurretSettle.movementPower(-332, -331, true), 1e-9);
     }
+
+    @Test public void largeAimingMovesUseMorePowerAndTaperInBothDirections() {
+        assertEquals(0.35, TurretSettle.movementPower(-332, -100, true), 1e-9);
+        assertEquals(0.35, TurretSettle.movementPower(332, 172, true), 1e-9);
+        assertEquals(0.25, TurretSettle.movementPower(-332, -222, true), 1e-9);
+        assertEquals(0.15, TurretSettle.movementPower(-332, -100, false), 1e-9);
+    }
+
 }

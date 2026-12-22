@@ -30,11 +30,20 @@ the direction the robot faces at START.
 In `Starter TeleOp`, the left stick translates, the right stick X axis turns,
 and A toggles the optional intake motor.
 
+Competition autos home the turret in INIT. It turns left to the standoff,
+checks the contact a second time, then returns 98.5° to straight ahead.
+Wait for **Turret home READY** before starting a shooting auto. TeleOp INIT
+keeps the turret unpowered. After START, tap LT in either Pedro Turret mode
+or Fixed Turret Intake Shooter to home it again. The blocker closes and
+shooter power is paused during homing. With a trusted Pinpoint pose, Pedro
+Turret resumes aiming at the selected hive as soon as it verifies the standoff.
+If homing fails, check clearance and tap LT to retry.
+
 Blue and Red Pedro Turret share the last flower arm target with autonomous.
 Auto INIT always raises the arm and saves **Up**. TeleOp INIT shows the saved
 target and leaves the servo unpowered. The arm can sag during that time.
 At START the servo moves halfway between Up and Down for 0.30 seconds, then to the
-saved target (up by default). RT toggles the target through the same midpoint.
+saved target (up by default). B toggles the target through the same midpoint.
 The target survives a Robot Controller restart. The Driver Station's **Flower
 command** and the `TeleOpFlower` log show the requested position. The servo
 does not report the arm's actual angle.
@@ -43,6 +52,10 @@ Hold A to feed in either Pedro Turret or Fixed Turret. The blocker opens once
 the wheel stays within 3% of its active target for 80 ms. It closes if the
 wheel leaves that range, the shooter turns off, or you release A. Keep holding
 A for the blocker to reopen automatically after the next speed recovery.
+Blue and Red Pedro Turret choose the nearer hive cell using Pinpoint field
+position. Drive past the midpoint between the cells by 2 inches to switch.
+With a valid aim, the blocker waits for the turret to be within 6 degrees of
+the selected cell as well as for the wheel to be up to speed.
 
 The Pinpoint uses a forward-tracking pod on X and a strafe-tracking pod on Y.
 This code preserves the starter robot's measured convention: forward motion must
@@ -76,15 +89,22 @@ and within 3% of the target speed for 80 ms. If either check still fails six
 seconds after START, the robot skips feeding and heads to park. All three
 batches use `PollenShotSpeed.AUTO_POLLEN_PERCENT` (56% by default).
 
-On each drive to a flower, the shooter stops, the blocker closes, and the
-intake runs in reverse with the arm up to clear any leftover ball. At the
-approach point the intake stops and the arm lowers. The intake then runs
-forward as the robot creeps in and wiggles the arm on contact.
+Before each flower pickup, the robot holds the shooting position, stops the
+shooter and closes the blocker. It reverses the intake with the arm up for
+0.35 seconds, stops the intake and lowers the arm. It waits 0.70 seconds
+before driving to the flower. The servo has no angle feedback. Adjust
+`FlowerPickup.CLEAR_BALL_SECONDS` and `FlowerPickup.LOWER_SECONDS` in Panels
+as needed. The intake runs forward when the robot starts creeping in.
+The quick wiggle on contact has separate timing.
 
-Blue slides from (96, 24) to (84, 24) before the second pickup. It keeps
+During INIT, check **Clear / lower (s)** and **Flower 2 approach X (in)**.
+Blue slides from (96, 24) to (86, 24) before the second pickup. It keeps
 facing the end wall until it backs out and slides away from the midline.
 Use `FlowerPickup.BLUE_SECOND_SHIFT_INCHES` in Panels to adjust this correction
 from 0 to 12 inches toward the midline. Red keeps its original pickup positions.
+The default Blue correction is 10 inches. On the simulator's standard field
+with perfect odometry, use 0 for X 96. A `CONTACT` message means the robot
+stopped moving at the flower. Check that balls entered the intake, too.
 
 The first flower batch returns to the preload position. The second flower
 batch goes to the tipped side, then the robot parks. The sequence assumes a

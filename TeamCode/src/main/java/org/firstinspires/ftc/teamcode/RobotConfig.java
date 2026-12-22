@@ -10,15 +10,22 @@ public final class RobotConfig {
     public static final String SHOOTER_MOTOR = "shooter";
     public static final int PEDRO_SHOOTER_REDUCTION_PERCENT = 3;
     public static final String TURRET_MOTOR = "turret";
+    // Positive angles are counterclockwise as viewed from above.
+    public static final double TURRET_STANDOFF_DEGREES = 98.5;
     // Device type is being confirmed; the intake autonomous does not map the hood.
     public static final String HOOD = "hood";
     public static final String TRANSFER_COLOR_SENSOR = "transferColor";
     public static final String BLOCKER_SERVO = "blocker";
     public static final String FLOWER_INTAKE_SERVO = "FlowerIntake";
     // goBILDA 5-turn Torque in position mode moves 0.90 degrees per microsecond.
-    // Standard FTC PWM spans 600–2400 µs. Full right is Up, and Down is 300 degrees back.
+    private static final double FLOWER_INTAKE_DEGREES_PER_MICROSECOND = 0.90;
+    // Shift the standard FTC PWM range to align the raised position.
+    public static final double FLOWER_INTAKE_PWM_TRIM_MICROSECONDS =
+            30.0 / FLOWER_INTAKE_DEGREES_PER_MICROSECOND;
+    // The shifted PWM range is 1800 µs wide. Down is 225 degrees back from Up.
     public static final double FLOWER_INTAKE_UP = 1.0;
-    public static final double FLOWER_INTAKE_DOWN = FLOWER_INTAKE_UP - 300.0 / (1800 * 0.90);
+    public static final double FLOWER_INTAKE_DOWN =
+            FLOWER_INTAKE_UP - 225.0 / (1800 * FLOWER_INTAKE_DEGREES_PER_MICROSECOND);
     public static final String SHOOTER_SIZE_SERVO = "shooterSize";
     public static final String IMU = "imu";
     public static final String PINPOINT = "pinpoint";

@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmode;
 
+import com.qualcomm.robotcore.hardware.PwmControl;
+import com.qualcomm.robotcore.hardware.PwmControl.PwmRange;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import java.lang.reflect.Proxy;
@@ -31,11 +33,41 @@ public class FlowerIntakeTest {
                 });
     }
 
-    @Test public void fiveTurnServoMoves300DegreesFromFullRight() {
-        double downPulse = 600 + 1800 * FLOWER_INTAKE_DOWN;
-        double upPulse = 600 + 1800 * FLOWER_INTAKE_UP;
-        assertEquals(2400, upPulse, 1e-6);
-        assertEquals(300, (upPulse - downPulse) * 0.90, 1e-6);
+    @Test public void fiveTurnServoKeepsRaisedPositionAndUses225DegreeSweep() {
+        List<PwmRange> ranges = new ArrayList<>();
+        List<Double> positions = new ArrayList<>();
+        Servo servo = (Servo) Proxy.newProxyInstance(Servo.class.getClassLoader(),
+                new Class<?>[]{Servo.class, PwmControl.class}, (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "setPwmRange":
+                            assertTrue(positions.isEmpty());
+                            ranges.add((PwmRange) args[0]);
+                            break;
+                        case "setPosition":
+                            positions.add((double) args[0]);
+                            break;
+                        case "setPwmEnable":
+                            break;
+                        default:
+                            throw new AssertionError(method);
+                    }
+                    return null;
+                });
+        FlowerIntake flower = FlowerIntake.startTeleOp(servo);
+        flower.advance(0.30);
+        flower.setUp(false);
+        flower.advance(0.30);
+
+        assertEquals(1, ranges.size());
+        assertEquals(Arrays.asList(MIDPOINT, FLOWER_INTAKE_UP, MIDPOINT, FLOWER_INTAKE_DOWN),
+                positions);
+        PwmRange range = ranges.get(0);
+        double pulseSpan = range.usPulseUpper - range.usPulseLower;
+        double upPulse = range.usPulseLower + pulseSpan * positions.get(1);
+        double downPulse = range.usPulseLower + pulseSpan * positions.get(3);
+        assertEquals(30, (upPulse - 2400) * 0.90, 1e-6);
+        assertEquals(225, (upPulse - downPulse) * 0.90, 1e-6);
+        assertTrue(upPulse <= 2500);
     }
 
     @Test public void autonomousKeepsItsMidpointAndFastWiggle() {

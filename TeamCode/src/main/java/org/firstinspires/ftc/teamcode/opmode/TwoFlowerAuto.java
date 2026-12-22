@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.opmode;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -18,8 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Shoot twice at the starting CELL, then shoot the second flower batch at the tipped CELL. */
-public abstract class TwoFlowerAuto extends OpMode {
-    private enum Phase { INIT, AIM, FEED, APPROACH, LOWER, CREEP, UP, DOWN, BACK_OUT, PARK, DONE }
+public abstract class TwoFlowerAuto extends TurretHomingAuto {
+    private enum Phase { INIT, AIM, FEED, CLEAR_BALL, LOWER, APPROACH, CREEP, UP, DOWN, BACK_OUT, PARK, DONE }
     private static final double WALL_EXIT_INCHES = 8;
     // Front-right axle offsets from robot center, measured from the team's Main Robot CAD.
     private static final double FRONT_WHEEL_FORWARD = 5.72;
@@ -119,7 +118,7 @@ public abstract class TwoFlowerAuto extends OpMode {
                 || (shiftedPickup() && clearAtSecondFlower(pose, approach));
     }
 
-    @Override public final void init() {
+    @Override protected final void initAuto() {
         flower = new FlowerIntake(hardwareMap.get(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO));
         map = new HiveSideMap(isBlue());
         start = wallStart(isBlue());
@@ -139,17 +138,17 @@ public abstract class TwoFlowerAuto extends OpMode {
         size = new ShooterSize(hardwareMap);
         flowerIndex = 0;
         phase = Phase.INIT;
-        status = "Back against end wall, turret straight ahead";
+        status = "Back against end wall. Wait for turret home READY.";
         showTelemetry();
     }
 
-    @Override public final void init_loop() {
+    @Override protected final void initAutoLoop() {
         flower.update();
         follower.update();
         showTelemetry();
     }
 
-    @Override public final void start() {
+    @Override protected final void startAuto() {
         clock.reset();
         if (pinpoint.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) {
             FieldPoseMemory.forgetBoth(); // The robot is on its start mark, not the saved pose.
@@ -157,6 +156,10 @@ public abstract class TwoFlowerAuto extends OpMode {
             return;
         }
         poseMemory.startAuto(follower.localizer, start);
+        if (!turretCentered()) {
+            finish("Turret homing incomplete. Restart INIT and wait for READY.");
+            return;
+        }
         flower.setUp(true);
         shooter.start(true, 0);
         size.set(false);
@@ -221,34 +224,39 @@ public abstract class TwoFlowerAuto extends OpMode {
                 if (flowerIndex == 2) {
                     park();
                 } else {
-                    // Clear a ball stuck in the turret while travelling with the arm up.
+                    // Keep holding the shot pose through both clearing and lowering.
                     shooter.finishShooting();
                     flower.setUp(true);
                     intake.setPower(-1);
-                    status = "Outtake to flower " + (flowerIndex + 1);
-                    staging = FlowerPickup.staging(isBlue(), flowerIndex);
-                    approach = FlowerPickup.approach(isBlue(), flowerIndex);
-                    drive(Phase.APPROACH, approach);
+                    status = "Clearing before flower " + (flowerIndex + 1);
+                    enter(Phase.CLEAR_BALL);
                 }
+                break;
+            case CLEAR_BALL:
+                if (elapsed < FlowerPickup.CLEAR_BALL_SECONDS) break;
+                intake.setPower(0);
+                flower.setUp(false);
+                status = "Lowering for flower " + (flowerIndex + 1);
+                enter(Phase.LOWER);
+                break;
+            case LOWER:
+                if (elapsed < FlowerPickup.LOWER_SECONDS) break;
+                staging = FlowerPickup.staging(isBlue(), flowerIndex);
+                approach = FlowerPickup.approach(isBlue(), flowerIndex);
+                status = "Approaching flower " + (flowerIndex + 1);
+                drive(Phase.APPROACH, approach);
                 break;
             case APPROACH:
                 if (arrived(pose)) {
-                    intake.setPower(0);
-                    flower.setUp(false);
-                    status = "Lowering for flower " + (flowerIndex + 1);
-                    enter(Phase.LOWER);
+                    intake.setPower(1);
+                    status = "Collecting flower " + (flowerIndex + 1);
+                    pickup = new FlowerPickup(approach, pose, now);
+                    follower.manual(Math.max(0, Math.min(0.25, FlowerPickup.CREEP_POWER)), 0, 0);
+                    enter(Phase.CREEP);
                 } else if (elapsed >= 4) {
                     status = "Approach timeout";
                     park();
                 }
-                break;
-            case LOWER:
-                if (elapsed < FlowerPickup.WIGGLE_DOWN_SECONDS) break;
-                intake.setPower(1);
-                status = "Collecting flower " + (flowerIndex + 1);
-                pickup = new FlowerPickup(approach, pose, now);
-                follower.manual(Math.max(0, Math.min(0.25, FlowerPickup.CREEP_POWER)), 0, 0);
-                enter(Phase.CREEP);
                 break;
             case CREEP:
                 FlowerPickup.Result result = pickup.update(pose, now);
@@ -380,7 +388,7 @@ public abstract class TwoFlowerAuto extends OpMode {
         stop();
     }
 
-    @Override public final void stop() {
+    @Override protected final void stopAuto() {
         if (follower != null) stopDrive();
         Constants.drivetrainConfig.manualBrakeMode.set(previousBrakeMode);
         if (intake != null) intake.setPower(0);
@@ -400,6 +408,9 @@ public abstract class TwoFlowerAuto extends OpMode {
             telemetry.addData("Start X / Y / deg", "%.1f / %.1f / %.1f",
                     start.x(), start.y(), (Math.toDegrees(start.heading()) + 360) % 360);
             telemetry.addData("Shot target (ticks/s)", "%.0f", shooter.baseTarget());
+            telemetry.addData("Clear / lower (s)", "%.2f / %.2f",
+                    FlowerPickup.CLEAR_BALL_SECONDS, FlowerPickup.LOWER_SECONDS);
+            telemetry.addData("Flower 2 approach X (in)", "%.1f", FlowerPickup.approach(isBlue(), 1).x());
         }
         telemetry.addData("Pose", follower.pose());
         telemetry.addData("Seconds", "%.2f", clock.seconds());

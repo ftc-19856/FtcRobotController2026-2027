@@ -6,7 +6,6 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.RobotConfig;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -21,7 +20,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
  * so TeleOp can't pick up a stale one from an earlier run (the 12-19 1:45 PM failure).
  */
 @Autonomous(name = "Select Left or Right Strafe", group = "Competition")
-public final class SelectStrafeAuto extends OpMode {
+public final class SelectStrafeAuto extends TurretHomingAuto {
     private FlowerIntake flower;
     private static final double STRAFE_INCHES = 12;
     private static final double TIMEOUT_SECONDS = 5;
@@ -48,7 +47,7 @@ public final class SelectStrafeAuto extends OpMode {
     private String status;
 
     @Override
-    public void init() {
+    protected void initAuto() {
         flower = FlowerIntake.raiseIfPresent(hardwareMap);
         follower = Constants.create(hardwareMap);
         follower.holdEnd.set(true);
@@ -62,7 +61,7 @@ public final class SelectStrafeAuto extends OpMode {
     }
 
     @Override
-    public void init_loop() {
+    protected void initAutoLoop() {
         flower.update();
         if (gamepad1.dpad_left != gamepad1.dpad_right) {
             selected = gamepad1.dpad_left ? Direction.LEFT : Direction.RIGHT;
@@ -98,7 +97,7 @@ public final class SelectStrafeAuto extends OpMode {
     }
 
     @Override
-    public void start() {
+    protected void startAuto() {
         Pose seed = seededStart(blue, selected);
         if (seed != null && pinpointReady()) {
             poseMemory = new FieldPoseMemory(hardwareMap, blue);
@@ -170,7 +169,7 @@ public final class SelectStrafeAuto extends OpMode {
     }
 
     @Override
-    public void stop() {
+    protected void stopAuto() {
         if (follower != null) finish("Stopped.");
         if (poseMemory != null) poseMemory.finishAuto();
     }

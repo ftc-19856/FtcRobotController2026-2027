@@ -88,7 +88,7 @@ public class TwoFlowerAutoTest {
             Pose secondContact = forward(second, 8);
             assertEquals(blue ? 128 : 16, firstContact.x(), 1e-6);
             assertEquals(blue ? 96 : 48, firstContact.y(), 1e-6);
-            assertEquals(blue ? 84 : 48, secondContact.x(), 1e-6);
+            assertEquals(blue ? 86 : 48, secondContact.x(), 1e-6);
             assertEquals(blue ? 16 : 128, secondContact.y(), 1e-6);
             Pose park = TwoFlowerAuto.parkPose(blue);
             Pose[] stops = {TwoFlowerAuto.wallExit(blue), TwoFlowerAuto.shotPose(blue, 0),
@@ -109,22 +109,35 @@ public class TwoFlowerAutoTest {
             for (int index = 0; index < 2; index++) {
                 Pose staging = FlowerPickup.staging(blue, index);
                 Pose approach = FlowerPickup.approach(blue, index);
-                assertEquals(blue && index == 1 ? 12 : 0, staging.x() - approach.x(), 1e-6);
+                assertEquals(blue && index == 1 ? 10 : 0, staging.x() - approach.x(), 1e-6);
                 assertEquals(staging.y(), approach.y(), 1e-6);
                 assertEquals(staging.heading(), approach.heading(), 1e-6);
             }
         }
         Pose approach = FlowerPickup.approach(true, 1);
-        for (int i = 0; i <= 24; i++) {
-            assertTrue(TwoFlowerAuto.clearAtSecondFlower(
-                    new Pose(96 - i / 2.0, 24, -Math.PI / 2), approach));
-        }
         for (int i = 0; i <= 10; i++) {
             assertTrue(TwoFlowerAuto.clearAtSecondFlower(forward(approach, i), approach));
         }
         assertFalse(TwoFlowerAuto.clearAtSecondFlower(new Pose(84, 24, -Math.PI / 4), approach));
         assertFalse(TwoFlowerAuto.clearAtSecondFlower(new Pose(81, 24, -Math.PI / 2), approach));
         assertFalse(TwoFlowerAuto.clearAtSecondFlower(new Pose(84, 28, -Math.PI / 2), approach));
+    }
+
+    @Test public void panelsShiftStaysWithinTheSquareApproachAndOnlyAffectsBlueFlowerTwo() {
+        double savedShift = FlowerPickup.BLUE_SECOND_SHIFT_INCHES;
+        try {
+            for (int i = -1; i <= 25; i++) {
+                FlowerPickup.BLUE_SECOND_SHIFT_INCHES = i / 2.0;
+                Pose second = FlowerPickup.approach(true, 1);
+                assertEquals(Math.max(84, Math.min(96, 96 - i / 2.0)), second.x(), 1e-6);
+                assertTrue(TwoFlowerAuto.clearAtSecondFlower(second, second));
+                assertTrue(TwoFlowerAuto.clearAtSecondFlower(forward(second, 8), second));
+                assertEquals(120, FlowerPickup.approach(true, 0).x(), 1e-6);
+                assertEquals(48, FlowerPickup.approach(false, 1).x(), 1e-6);
+            }
+        } finally {
+            FlowerPickup.BLUE_SECOND_SHIFT_INCHES = savedShift;
+        }
     }
 
     @Test public void blueTurnsAwayFromTheSecondFlowerBeforeBackingIntoTheShot() {

@@ -8,13 +8,16 @@ import org.firstinspires.ftc.teamcode.RobotConfig;
 /** Final, intake-first approach. Distances are in inches along the intended approach axis. */
 @Configurable
 public final class FlowerPickup {
+    public static double CLEAR_BALL_SECONDS = 0.35;
+    // Allow a full drop at the shooting spot, independent of the quick contact wiggle.
+    public static double LOWER_SECONDS = 0.70;
     public static double CREEP_POWER = 0.16;
     public static double CREEP_TIMEOUT_SECONDS = 2.0;
     public static double STALL_SECONDS = 0.18;
     public static double WIGGLE_UP_SECONDS = 0.30;
     public static double WIGGLE_DOWN_SECONDS = 0.35;
     // Field correction for Blue's end-wall pickup only. Positive moves toward the midline.
-    public static double BLUE_SECOND_SHIFT_INCHES = 12;
+    public static double BLUE_SECOND_SHIFT_INCHES = 10;
 
     static final double APPROACH_INCHES = 8;
     private static final double CONTACT_DISTANCE = HiveSideMap.FLOWER_RADIUS

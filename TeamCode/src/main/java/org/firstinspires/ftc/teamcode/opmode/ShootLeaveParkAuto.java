@@ -14,14 +14,14 @@ public abstract class ShootLeaveParkAuto extends PedroPollenShootAndPark {
     private int trimPoints;
 
     @Override
-    public final void init() {
+    protected final void initAuto() {
         trimPoints = 0;
         previousButtons.copy(gamepad1);
-        super.init();
+        super.initAuto();
     }
 
     @Override
-    public final void init_loop() {
+    protected final void initAutoLoop() {
         if (gamepad1.x && !previousButtons.x) {
             trimPoints = 0;
         } else {
@@ -37,7 +37,7 @@ public abstract class ShootLeaveParkAuto extends PedroPollenShootAndPark {
         telemetry.addData("Flywheel speed", "Base %.0f%% | Trim %+d points | Target %.0f%% (%.0f ticks/s)",
                 base / TICKS_PER_POINT, trimPoints, target / TICKS_PER_POINT, target);
         telemetry.addLine("D-pad up/down adjusts 1 point. Right/left adjusts 5. X resets.");
-        super.init_loop();
+        super.initAutoLoop();
     }
 
     @Override

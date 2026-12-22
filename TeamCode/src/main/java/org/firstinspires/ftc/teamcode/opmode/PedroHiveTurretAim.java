@@ -4,12 +4,14 @@ import com.bylazar.configurables.annotations.Configurable;
 import com.bylazar.telemetry.JoinedTelemetry;
 import com.bylazar.telemetry.PanelsTelemetry;
 import com.pedropathing.math.Pose;
+import com.pedropathing.math.Velocity;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import org.firstinspires.ftc.teamcode.RobotConfig;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.pedro.BlueAlliancePaths;
@@ -23,9 +25,9 @@ public class PedroHiveTurretAim extends OpMode {
     protected static final double HIVE_X = 83;
     protected static final double HIVE_Y = 83;
     private static final double CALIBRATION_ANGLE_DEGREES = -45;
-    private static final double TURRET_POWER = 0.15;
-    private static final double MAX_TURRET_DEGREES = 90;
-    private static final String HIVE_OUT_OF_RANGE = "Hive outside turret range. Turn robot to aim.";
+    private static final double MAX_TURRET_DEGREES = TurretTracking.LIMIT_DEGREES;
+    private static final String TRACKING = "Tracking";
+    private static final String MIRRORING = "Mirroring hive behind robot";
 
     // Encoder change per degree of counterclockwise turret rotation, including gearing.
     // Measured in INIT: 238 straight ahead, -139 at 90 degrees clockwise.
@@ -34,11 +36,11 @@ public class PedroHiveTurretAim extends OpMode {
     private PinpointLocalizer localizer;
     private GoBildaPinpointDriver pinpoint;
     protected MecanumDrive drive;
-    private DcMotor turret;
+    private DcMotorEx turret;
+    private DcMotor.RunMode turretMode;
     private int forwardTicks;
     private double ticksPerDegree;
-    private double targetDegrees;
-    private boolean atTravelLimit;
+    private boolean trackingBlocksShooting;
     private boolean poseInitialized;
     private boolean waitingForPinpoint;
     private String poseStartStatus;
@@ -50,7 +52,12 @@ public class PedroHiveTurretAim extends OpMode {
     private final FieldPoseCheck poseCheck = new FieldPoseCheck();
     private final ParkedHeading parkedHeading = new ParkedHeading();
     private final TurretSettle turretSettle = new TurretSettle();
+    private final TurretTracking turretTracking = new TurretTracking();
+    private TurretHoming turretHoming;
+    private boolean previousHomeTrigger;
     private int turretTarget;
+    private double turretPower;
+    private double turretVelocityCommand = Double.NaN;
     private boolean turretResting;
     // The field position aim, shot speed and drive may use this loop; null when there is none.
     private Pose fieldPose;
@@ -63,10 +70,12 @@ public class PedroHiveTurretAim extends OpMode {
     public void init() {
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         drive = new MecanumDrive(hardwareMap);
-        turret = hardwareMap.get(DcMotor.class, RobotConfig.TURRET_MOTOR);
+        turret = hardwareMap.get(DcMotorEx.class, RobotConfig.TURRET_MOTOR);
+        turretHoming = new TurretHoming(turret, RobotConfig.TURRET_STANDOFF_DEGREES);
         turret.setPower(0);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        turretMode = DcMotor.RunMode.RUN_USING_ENCODER;
+        turret.setMode(turretMode);
         PinpointConfig config = pinpointConfig();
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, config.name.get());
         localizer = new PinpointLocalizer(hardwareMap, config);
@@ -128,11 +137,12 @@ public class PedroHiveTurretAim extends OpMode {
         // Hold the turret in place from START on, whether or not aim or Pinpoint is ready.
         // Left alone it drifted up to 4.5 degrees on 12-19, so moveTurret() brings it back.
         started = true;
+        previousHomeTrigger = gamepad1.left_trigger > 0.5;
         waitingForPinpoint = true;
         turretSettle.reset();
-        turretResting = true; // INIT's motor mode can't run to a position; moveTurret sets the mode.
+        turretTracking.reset();
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        holdTurret();
+        holdTurret(turret.getCurrentPosition(), getRuntime());
         localizer.update();
         tryInitializePose();
     }
@@ -149,8 +159,6 @@ public class PedroHiveTurretAim extends OpMode {
             poseStartStatus = "Field pose unavailable. Select a known start pose in INIT.";
             return;
         }
-        targetDegrees = 0;
-        atTravelLimit = false;
         poseInitialized = true;
         // Anchor to the pose just set: localizer.pose() may still hold the reading from before.
         poseCheck.reset(established, getRuntime());
@@ -162,31 +170,38 @@ public class PedroHiveTurretAim extends OpMode {
      * the driver can aim by pointing the robot until TeleOp is restarted.
      * Only START may power the turret; INIT leaves it unpowered.
      */
-    private void holdTurret() {
+    private void holdTurret(int actual, double now) {
         if (!started) return;
         boolean center = fieldPositionLost();
         if (!holding || center != centering) {
-            turretTarget = center ? forwardTicks : turret.getCurrentPosition();
+            turretTarget = center ? forwardTicks : actual;
             centering = center;
             holding = true;
         }
-        moveTurret(turretTarget);
+        moveTurret(turretTarget, actual, false, now);
     }
 
     /** Run the turret to a position, then rest it on the brake until it is off target again. */
-    private void moveTurret(int target) {
+    private void moveTurret(int target, int actual, boolean aiming, double now) {
         turretTarget = target;
-        int actual = turret.getCurrentPosition();
-        boolean rest = turretSettle.rest(target, actual, getRuntime());
-        if (rest) {
-            turret.setPower(0);
-            if (!turretResting) turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        turretVelocityCommand = Double.NaN;
+        turretResting = turretSettle.rest(target, actual, now);
+        if (turretResting) {
+            setTurretMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            turretPower = 0;
         } else {
             turret.setTargetPosition(target);
-            if (turretResting) turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-            turret.setPower(TURRET_POWER * TurretSettle.powerFraction(target, actual));
+            setTurretMode(DcMotor.RunMode.RUN_TO_POSITION);
+            turretPower = TurretSettle.movementPower(target, actual, aiming);
         }
-        turretResting = rest;
+        turret.setPower(turretPower);
+    }
+
+    private void setTurretMode(DcMotor.RunMode mode) {
+        if (turretMode == mode) return;
+        turret.setPower(0);
+        turret.setMode(mode);
+        turretMode = mode;
     }
 
     /** No usable field position for the rest of this run; only a restart can set one. */
@@ -198,6 +213,37 @@ public class PedroHiveTurretAim extends OpMode {
     /** Hold or aim state of the turret, for telemetry and logs. */
     protected final String turretState() { return turretState; }
 
+    protected boolean turretHomingEnabled() { return false; }
+
+    protected void pauseForTurretHoming() { }
+
+    protected final boolean turretHomingBlocksShooting() { return turretHoming.blocksShooting(); }
+
+    protected final boolean turretTrackingBlocksShooting() { return trackingBlocksShooting; }
+
+    private boolean updateTurretHoming(double now, boolean hasAimTarget) {
+        boolean pressed = turretHomingEnabled() && gamepad1.left_trigger > 0.5;
+        if (pressed && !previousHomeTrigger && !turretHoming.active()) {
+            pauseForTurretHoming();
+            turretHoming.start(now, ticksPerDegree);
+            turretMode = null;
+            turretVelocityCommand = Double.NaN;
+        }
+        previousHomeTrigger = pressed;
+        boolean wasHoming = turretHoming.active();
+        turretHoming.update(now, hasAimTarget);
+        if (wasHoming && turretHoming.state() == TurretHoming.State.READY) {
+            forwardTicks = TurretZero.atStart(turret.getCurrentPosition(), ticksPerDegree);
+            turretTarget = forwardTicks;
+            turretSettle.reset();
+            turretResting = true;
+            holding = false;
+            centering = false;
+        }
+        if (turretHomingEnabled()) turretHoming.addTelemetry(telemetry);
+        return turretHoming.blocksShooting();
+    }
+
     /** Whether this loop's field position is a fresh, accepted Pinpoint reading. */
     protected final boolean fieldPoseTrusted() { return poseInitialized && poseCheck.mayRecord(); }
 
@@ -205,11 +251,18 @@ public class PedroHiveTurretAim extends OpMode {
     protected final String poseAndTurretLog() {
         Pose reading = localizer.pose();
         return String.format(java.util.Locale.US,
-                "pinpoint %s %.1f/%.1f/%.1fdeg pods %d/%d creep %.1f | field %s | turret %s target %d actual %d zero %d",
+                "pinpoint %s %.1f/%.1f/%.1fdeg pods %d/%d creep %.1f | field %s | turret %s target %s actual %d zero %d hive %.1fdeg rate %.1fdeg/s %s",
                 pinpoint.getDeviceStatus(), reading.x(), reading.y(), Math.toDegrees(reading.heading()),
                 pinpoint.getEncoderX(), pinpoint.getEncoderY(), parkedHeading.cancelledDegrees(),
-                fieldPoseStatus(), turretState, turretTarget, turret.getCurrentPosition(),
-                forwardTicks);
+                fieldPoseStatus(), turretState, turretHoming.blocksShooting()
+                        ? turretHoming.targetDescription() : Integer.toString(turretTarget),
+                turret.getCurrentPosition(),
+                forwardTicks, turretTracking.bearing(), turretTracking.targetRate(),
+                Double.isFinite(turretVelocityCommand)
+                        ? String.format(java.util.Locale.US, "velocity %.0f/%.0f ticks/s",
+                                turretVelocityCommand, turret.getVelocity())
+                        : String.format(java.util.Locale.US, "power %.3f",
+                                turretHoming.blocksShooting() ? turret.getPower() : turretPower));
     }
 
     /** The field position check's state and the reason for it. */
@@ -235,15 +288,21 @@ public class PedroHiveTurretAim extends OpMode {
                 localizer.setPose(parked);
                 reading = parked;
             }
+            updateHiveTarget(reading);
         } else {
             parkedHeading.clear();
         }
         fieldPose = poseInitialized ? poseCheck.usable(reading, now) : null;
         // Without a field position, subclasses still get the raw reading but hasFieldPose() is false.
         Pose pose = fieldPose != null ? fieldPose : reading;
+        boolean homingOwnsTurret = updateTurretHoming(now, fieldPoseTrusted() && turretAimEnabled());
+        int encoderTicks = turret.getCurrentPosition();
+        trackingBlocksShooting = false;
         String status;
-        if (!turretAimEnabled()) {
-            atTravelLimit = false;
+        if (homingOwnsTurret) {
+            status = turretHoming.state() == TurretHoming.State.FAILED
+                    ? "Turret home failed. Tap LT to retry." : "Turret homing";
+        } else if (!turretAimEnabled()) {
             status = "Turret aim off";
         } else if (!poseInitialized) {
             status = poseStartStatus;
@@ -254,11 +313,16 @@ public class PedroHiveTurretAim extends OpMode {
         } else if (!Double.isFinite(ticksPerDegree) || ticksPerDegree == 0) {
             status = "Calibrate turret in INIT before starting";
         } else {
-            status = aim(pose);
+            status = aim(pose, encoderTicks, now);
         }
-        boolean aiming = status.equals("Tracking") || status.equals(HIVE_OUT_OF_RANGE);
-        if (!aiming) holdTurret();
-        turretState = (aiming ? "Aim" : centering ? "Center" : "Hold") + (turretResting ? " resting" : " moving");
+        boolean aiming = status.equals(TRACKING) || status.equals(MIRRORING);
+        if (!aiming) {
+            turretTracking.reset();
+            if (!homingOwnsTurret) holdTurret(encoderTicks, now);
+        }
+        turretState = homingOwnsTurret ? turretHoming.state().toString()
+                : (status.equals(MIRRORING) ? "Mirror" : aiming ? "Aim" : centering ? "Center" : "Hold")
+                        + (turretResting ? " resting" : " moving");
         driveRobot(pose);
         telemetry.addData("Aim", status);
         telemetry.addData("Field position", fieldPoseStatus());
@@ -267,11 +331,12 @@ public class PedroHiveTurretAim extends OpMode {
         telemetry.addData("Pinpoint", pinpoint.getDeviceStatus());
         telemetry.addData("Pod ticks X / Y", "%d / %d", pinpoint.getEncoderX(), pinpoint.getEncoderY());
         telemetry.addData("Heading creep cancelled (deg)", "%.1f", parkedHeading.cancelledDegrees());
-        telemetry.addData("Turret " + turretState + " target / actual ticks", "%d / %d",
-                turretTarget, turret.getCurrentPosition());
+        telemetry.addData("Turret " + turretState + " target / actual ticks", "%s / %d",
+                homingOwnsTurret && turretHoming.state() != TurretHoming.State.READY
+                        ? turretHoming.targetDescription() : Integer.toString(turretTarget),
+                encoderTicks);
         telemetry.addData("Turret zero ticks", forwardTicks);
         telemetry.addData("Turret ticks per CCW degree", "%.4f", ticksPerDegree);
-        int encoderTicks = turret.getCurrentPosition();
         telemetry.addData("Turret encoder ticks", encoderTicks);
         telemetry.addData("Turret limits (deg from center)", "CW %.0f / CCW %.0f",
                 MAX_TURRET_DEGREES, MAX_TURRET_DEGREES);
@@ -281,8 +346,8 @@ public class PedroHiveTurretAim extends OpMode {
             telemetry.addData("Turret travel left (deg)", "CW %.1f / CCW %.1f",
                     Math.max(0, limit + angle), Math.max(0, limit - angle));
         }
-        if (status.equals("Tracking")) {
-            afterAimUpdate(pose, targetDegrees, (encoderTicks - (double) forwardTicks) / ticksPerDegree);
+        if (status.equals(TRACKING)) {
+            afterAimUpdate(pose, turretTracking.bearing(), (encoderTicks - (double) forwardTicks) / ticksPerDegree);
         } else {
             afterAimUpdate(pose, Double.NaN, Double.NaN);
         }
@@ -330,7 +395,9 @@ public class PedroHiveTurretAim extends OpMode {
 
     protected double hiveY() { return HIVE_Y; }
 
-    private String aim(Pose pose) {
+    protected void updateHiveTarget(Pose pose) { }
+
+    private String aim(Pose pose, int currentTicks, double now) {
         Pose origin = aimOrigin(pose);
         double targetX = hiveX();
         double targetY = hiveY();
@@ -344,26 +411,46 @@ public class PedroHiveTurretAim extends OpMode {
         }
         if (distance < 1) return "Too close to hive to define aim";
 
-        int currentTicks = turret.getCurrentPosition();
-        double currentDegrees = (currentTicks - (double) forwardTicks) / ticksPerDegree;
-        double bearing = Math.IEEEremainder(requestedDegrees, 360);
-        boolean outsideRange = Math.abs(bearing) > MAX_TURRET_DEGREES;
-        // Stay on the same stop if an out-of-range bearing crosses the rear of the robot.
-        double nextTargetDegrees = outsideRange
-                ? Math.copySign(MAX_TURRET_DEGREES, atTravelLimit ? targetDegrees : bearing) : bearing;
-        double requestedTicks = forwardTicks + limitedTickOffset(nextTargetDegrees, ticksPerDegree);
+        double currentOffset = currentTicks - (double) forwardTicks;
+        double currentDegrees = currentOffset / ticksPerDegree;
+        Velocity velocity = localizer.velocity();
+        double pivotVx = velocity.vx - velocity.omega * (origin.y() - pose.y());
+        double pivotVy = velocity.vy + velocity.omega * (origin.x() - pose.x());
+        turretTracking.update(requestedDegrees, TurretTracking.bearingRate(dx, dy, pivotVx, pivotVy, velocity.omega));
+        double command = turretTracking.commandDegrees();
+        double travelTicks = Math.floor(MAX_TURRET_DEGREES * Math.abs(ticksPerDegree));
+        double velocityCommand = turretTracking.moving()
+                ? TurretTracking.limitedVelocity(turretTracking.requestedVelocity(currentDegrees) * ticksPerDegree,
+                        currentOffset, travelTicks)
+                : Double.NaN;
+        boolean velocityTracking = Double.isFinite(velocityCommand);
+        double targetAngle = velocityTracking ? turretTracking.reflectedBearing() : command;
+        double requestedTicks = forwardTicks + limitedTickOffset(targetAngle, ticksPerDegree);
         if (!Double.isFinite(requestedTicks) || requestedTicks < Integer.MIN_VALUE
                 || requestedTicks > Integer.MAX_VALUE) {
             return "Invalid turret target";
         }
-        targetDegrees = nextTargetDegrees;
-        atTravelLimit = outsideRange;
+        boolean mirroring = turretTracking.mirroring();
+        trackingBlocksShooting = turretTracking.blocksShooting(currentDegrees);
         int targetTicks = (int) Math.round(requestedTicks);
         holding = false;
-        moveTurret(targetTicks);
-        telemetry.addData("Turret target / actual (deg)", "%.1f / %.1f", targetDegrees, currentDegrees);
+        if (velocityTracking) {
+            if (turretMode != DcMotor.RunMode.RUN_USING_ENCODER) turretSettle.reset();
+            setTurretMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            turretTarget = targetTicks;
+            turretResting = false;
+            turretVelocityCommand = velocityCommand;
+            turret.setVelocity(velocityCommand);
+        } else {
+            moveTurret(targetTicks, currentTicks, true, now);
+        }
+        telemetry.addData("Turret hive / command / actual (deg)", "%.1f / %.1f / %.1f",
+                turretTracking.bearing(), targetAngle, currentDegrees);
+        telemetry.addData("Turret target rate (deg/s)", "%.1f", turretTracking.targetRate());
+        if (velocityTracking) telemetry.addData("Turret command (ticks/s)", "%.0f", velocityCommand);
+        else telemetry.addData("Turret power", "%.3f", turretPower);
         telemetry.addData("Turret target ticks", targetTicks);
-        return outsideRange ? HIVE_OUT_OF_RANGE : "Tracking";
+        return mirroring ? MIRRORING : TRACKING;
     }
 
     static double limitedTickOffset(double degrees, double ticksPerDegree) {
@@ -378,6 +465,7 @@ public class PedroHiveTurretAim extends OpMode {
     public void stop() {
         if (drive != null) drive.stop();
         started = false;
+        if (turretHoming != null) turretHoming.cancel();
         if (turret != null) turret.setPower(0);
     }
 }

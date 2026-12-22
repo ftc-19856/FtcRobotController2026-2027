@@ -20,7 +20,6 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.ColorSensor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -54,7 +53,7 @@ import static org.firstinspires.ftc.teamcode.opmode.HiveGardenTuning.*;
  * Blue geometry is written out below; red uses the same geometry rotated 180 degrees about the
  * field center, the way the team mirrored its other red routes.
  */
-public abstract class HiveGardenAuto extends OpMode {
+public abstract class HiveGardenAuto extends TurretHomingAuto {
     private FlowerIntake flower;
     static final int HIVE_PIPELINE_INDEX = 2;
     static final double AUTO_LIMIT_SECONDS = 30;
@@ -188,7 +187,7 @@ public abstract class HiveGardenAuto extends OpMode {
     }
 
     @Override
-    public final void init() {
+    protected final void initAuto() {
         flower = FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         Scheduler.reset();
@@ -225,7 +224,7 @@ public abstract class HiveGardenAuto extends OpMode {
     }
 
     @Override
-    public final void init_loop() {
+    protected final void initAutoLoop() {
         flower.update();
         // Same flywheel trim controls as Red/Blue Shoot Leave Park.
         if (gamepad1.x && !previousButtons.x) {
@@ -249,9 +248,13 @@ public abstract class HiveGardenAuto extends OpMode {
     }
 
     @Override
-    public final void start() {
+    protected final void startAuto() {
         poseMemory.startAuto(follower.localizer, route.start);
         timer.reset();
+        if (!turretCentered()) {
+            finish("Turret homing incomplete. Restart INIT and wait for READY.");
+            return;
+        }
         shooter.start(!isBlue(), trimPoints * TICKS_PER_POINT);
         // Pollen opening, set after START like the TeleOps.
         shooterSize.set(false);
@@ -554,7 +557,7 @@ public abstract class HiveGardenAuto extends OpMode {
     }
 
     @Override
-    public final void stop() {
+    protected final void stopAuto() {
         if (routine != null) Scheduler.cancel(routine);
         Scheduler.reset();
         if (follower != null) stopDrive();

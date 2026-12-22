@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmode;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
@@ -10,7 +9,7 @@ import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.localization.PinpointOdometry;
 
 @Autonomous(name = "Intake And Return", group = "Competition")
-public final class IntakeAndReturn extends OpMode {
+public final class IntakeAndReturn extends TurretHomingAuto {
     private FlowerIntake flower;
     // Pinpoint field coordinates measured from the initialized starting pose.
     private static final double BALL_FORWARD_INCHES = -52.2552;
@@ -38,7 +37,7 @@ public final class IntakeAndReturn extends OpMode {
     }
 
     @Override
-    public void init() {
+    protected void initAuto() {
         flower = FlowerIntake.raiseIfPresent(hardwareMap);
         drive = new MecanumDrive(hardwareMap);
         odometry = new PinpointOdometry(hardwareMap);
@@ -49,12 +48,12 @@ public final class IntakeAndReturn extends OpMode {
     }
 
     @Override
-    public void init_loop() {
+    protected void initAutoLoop() {
         flower.update();
     }
 
     @Override
-    public void start() {
+    protected void startAuto() {
         FieldPoseMemory.forgetBoth(hardwareMap); // This auto doesn't know its field position.
         state = State.DRIVE_TO_BALL;
         stateTimer.reset();
@@ -142,7 +141,7 @@ public final class IntakeAndReturn extends OpMode {
     }
 
     @Override
-    public void stop() {
+    protected void stopAuto() {
         drive.stop();
         intake.setPower(0);
     }

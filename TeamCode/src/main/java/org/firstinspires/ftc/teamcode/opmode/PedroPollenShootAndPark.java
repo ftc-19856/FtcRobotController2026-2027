@@ -21,7 +21,6 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.ColorSensor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -39,7 +38,7 @@ import java.util.function.DoubleSupplier;
  * aimed at the goal.
  */
 @Autonomous(name = "Pedro Pollen Shoot And Park", group = "Competition")
-public class PedroPollenShootAndPark extends OpMode {
+public class PedroPollenShootAndPark extends TurretHomingAuto {
     private FlowerIntake flower;
     public static final String AUTO_REVISION = "park-curve-vision-r4";
     public static final double COLLECTION_SECONDS = 25.0;
@@ -182,7 +181,7 @@ public class PedroPollenShootAndPark extends OpMode {
     }
 
     @Override
-    public void init() {
+    protected void initAuto() {
         flower = FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         Scheduler.reset();
@@ -223,7 +222,7 @@ public class PedroPollenShootAndPark extends OpMode {
     }
 
     @Override
-    public void init_loop() {
+    protected void initAutoLoop() {
         flower.update();
         boolean loadUp = seekPollen() ? gamepad1.dpad_up : gamepad1.right_bumper;
         boolean loadDown = seekPollen() ? gamepad1.dpad_down : gamepad1.left_bumper;
@@ -249,7 +248,7 @@ public class PedroPollenShootAndPark extends OpMode {
             showVision();
         }
         telemetry.addData("Shooting pose", shootingTargetPose());
-        telemetry.addLine("Aim the fixed turret for the shooting pose.");
+        telemetry.addLine("Wait for turret home READY before START.");
         if (cameraPreview != null) cameraPreview.addTelemetry(telemetry);
         telemetry.update();
     }
@@ -260,7 +259,7 @@ public class PedroPollenShootAndPark extends OpMode {
     }
 
     @Override
-    public void start() {
+    protected void startAuto() {
         poseMemory.startAuto(follower.localizer, startingPose());
         shootingPose = shootingTargetPose();
         parkPose = parkingPose();
@@ -270,6 +269,10 @@ public class PedroPollenShootAndPark extends OpMode {
         visionStatus = "WAITING FOR FRAME";
         lastTargetDecision = "NONE";
         lastLockDecision = "NO LOCK ATTEMPT YET";
+        if (!turretCentered()) {
+            cancelAndFinish("Turret homing incomplete. Restart INIT and wait for READY.", follower.pose());
+            return;
+        }
         shooter.start(holdTurretDuringAuto(), shooterTrimTicksPerSecond());
         lastPickupBall = null;
         lastPickupTime = Double.NEGATIVE_INFINITY;
@@ -812,7 +815,7 @@ public class PedroPollenShootAndPark extends OpMode {
     }
 
     @Override
-    public void stop() {
+    protected void stopAuto() {
         if (cameraPreview != null) cameraPreview.close();
         if (routine != null) Scheduler.cancel(routine);
         Scheduler.reset();

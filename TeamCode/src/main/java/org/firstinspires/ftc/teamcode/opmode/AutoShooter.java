@@ -14,7 +14,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 /**
  * The shooter, turret and blocker as the autonomous modes use them, set up the same way as
- * Fixed Turret Intake Shooter TeleOp: the turret optionally holds where it starts, and the blocker stays
+ * Fixed Turret Intake Shooter TeleOp: the turret optionally holds its calibrated center, and the blocker stays
  * closed except while feeding pollen into the spinning flywheel. The intake drives the
  * transfer, so the caller feeds by running the intake while the blocker is open.
  */
@@ -52,6 +52,7 @@ final class AutoShooter {
         blocker = hardwareMap.get(Servo.class, RobotConfig.BLOCKER_SERVO);
         turret.setPower(0);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        setBlocker(ShooterSize.blockerBlockedPosition(false));
     }
 
     double baseTarget() { return baseTarget; }
@@ -68,15 +69,14 @@ final class AutoShooter {
                 baseTarget + trimTicksPerSecond));
     }
 
-    /** Call at START: nothing moves during INIT. */
+    /** Call at START after the turret has been centered in INIT. */
     void start(boolean holdTurret, double trimTicksPerSecond) {
         this.trimTicksPerSecond = trimTicksPerSecond;
         tunedTarget = Math.max(0, Math.min(TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND,
                 baseTarget + trimTicksPerSecond));
-        // Autos start with the turret straight ahead; TeleOp needs that angle after it turns.
-        TurretZero.atStart(turret.getCurrentPosition(), PedroHiveTurretAim.TURRET_TICKS_PER_DEGREE);
         if (holdTurret) {
-            turret.setTargetPosition(turret.getCurrentPosition());
+            turret.setTargetPosition(TurretZero.atStart(turret.getCurrentPosition(),
+                    PedroHiveTurretAim.TURRET_TICKS_PER_DEGREE));
             turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
             turret.setPower(FixedTurretIntakeShooterTeleOp.TURRET_HOLD_POWER);
         } else {

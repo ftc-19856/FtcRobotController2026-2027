@@ -17,7 +17,6 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -31,7 +30,7 @@ import java.util.function.DoubleSupplier;
  * then follow a Pedro path to park.
  */
 @Autonomous(name = "garden", group = "Competition")
-public final class garden extends OpMode {
+public final class garden extends TurretHomingAuto {
     private FlowerIntake flower;
     public static final double COLLECTION_SECONDS = 20.0;
     public static final double PARK_SECONDS = 10.0;
@@ -136,7 +135,7 @@ public final class garden extends OpMode {
     }
 
     @Override
-    public void init() {
+    protected void initAuto() {
         flower = FlowerIntake.raiseIfPresent(hardwareMap);
         Scheduler.reset();
         // Pedro uses this setting when its drivetrain is stopped. Path-following
@@ -166,7 +165,7 @@ public final class garden extends OpMode {
     }
 
     @Override
-    public void init_loop() {
+    protected void initAutoLoop() {
         flower.update();
         // Rising-edge controls prevent holding a button from changing the count repeatedly.
         if (gamepad1.dpad_up && !previousLoadUp && !gamepad1.dpad_down) {
@@ -191,7 +190,7 @@ public final class garden extends OpMode {
     }
 
     @Override
-    public void start() {
+    protected void startAuto() {
         poseMemory.startAuto(follower.localizer, new Pose(START_X, START_Y, START_HEADING));
         parkPose = new Pose(PARK_X, PARK_Y, PARK_HEADING);
         autoTimer.reset();
@@ -542,7 +541,7 @@ public final class garden extends OpMode {
     }
 
     @Override
-    public void stop() {
+    protected void stopAuto() {
         if (routine != null) Scheduler.cancel(routine);
         Scheduler.reset();
         if (follower != null) stopDrive();

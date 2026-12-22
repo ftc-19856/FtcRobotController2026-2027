@@ -101,7 +101,8 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
             trial.sample(pose.x(), pose.y(), Math.toDegrees(pose.heading()), actualSpeed,
                     targetAngle, actualAngle, now);
         }
-        boolean firing = trial != null && trial.recording;
+        boolean aimBlocksFeed = turretTrackingBlocksShooting();
+        boolean firing = trial != null && trial.recording && !aimBlocksFeed;
         double target = shooterOn ? (trial != null ? trial.targetSpeed
                 : fullSpeed * settings.speedPercent() / 100) : 0;
         double power = control.power(target, actualSpeed, now - previousUpdate);
@@ -110,10 +111,11 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
         double intakePower = FixedTurretIntakeShooterTeleOp.INTAKE_POWER;
         if (firing && nectarSelected()) intakePower *= 0.75;
         intake.setPower(firing || intakeOn ? intakePower : 0);
-        blocker.setPosition(firing || blockerOpen ? ShooterSize.blockerOpenPosition()
+        blocker.setPosition((firing || blockerOpen) && !aimBlocksFeed ? ShooterSize.blockerOpenPosition()
                 : ShooterSize.blockerBlockedPosition(nectarSelected()));
         telemetry.addData("Panels tuner", "http://192.168.43.1:8001/shooter-tuning/");
         telemetry.addData("Trial", message);
+        if (aimBlocksFeed) telemetry.addData("Blocker", "Waiting for turret aim");
         telemetry.addData("Projectile / speed", "%s / %.1f%%", settings.projectile, settings.speedPercent());
         telemetry.addData("Shooter target / actual (ticks/s)", "%.0f / %.0f", target, actualSpeed);
         telemetry.addData("Saved bursts", savedTrials);

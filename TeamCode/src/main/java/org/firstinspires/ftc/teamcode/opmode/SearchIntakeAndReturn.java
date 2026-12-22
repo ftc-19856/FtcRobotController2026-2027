@@ -8,7 +8,6 @@ import android.util.Log;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
@@ -31,7 +30,7 @@ import java.util.List;
 // robot stays in the square, and it stops if odometry ever says it's outside. The camera is
 // assumed level and facing the robot's driving direction.
 @Autonomous(name = "Search Intake And Return", group = "Competition")
-public final class SearchIntakeAndReturn extends OpMode {
+public final class SearchIntakeAndReturn extends TurretHomingAuto {
     private FlowerIntake flower;
     private static final String TAG = "SearchIntakeAndReturn";
     private static final double LOG_INTERVAL_SECONDS = 0.25;
@@ -177,7 +176,7 @@ public final class SearchIntakeAndReturn extends OpMode {
     }
 
     @Override
-    public void init() {
+    protected void initAuto() {
         flower = FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         drive = new MecanumDrive(hardwareMap);
@@ -196,12 +195,12 @@ public final class SearchIntakeAndReturn extends OpMode {
     }
 
     @Override
-    public void init_loop() {
+    protected void initAutoLoop() {
         flower.update();
     }
 
     @Override
-    public void start() {
+    protected void startAuto() {
         FieldPoseMemory.forgetBoth(hardwareMap); // This auto doesn't know its field position.
         insideTimer.reset();
         runTimer.reset();
@@ -691,7 +690,7 @@ public final class SearchIntakeAndReturn extends OpMode {
     }
 
     @Override
-    public void stop() {
+    protected void stopAuto() {
         if (cameraPreview != null) cameraPreview.close();
         drive.stop();
         intake.setPower(0);

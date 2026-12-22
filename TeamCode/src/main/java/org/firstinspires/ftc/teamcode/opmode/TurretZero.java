@@ -25,8 +25,8 @@ final class TurretZero {
         return ticks;
     }
 
-    /** The turret is straight ahead right now. */
-    static synchronized void set(int current) { ticks = current; }
+    /** Remember the encoder count for straight ahead. */
+    static synchronized void set(int forwardTicks) { ticks = forwardTicks; }
 
     static synchronized void forget() { ticks = null; }
 }

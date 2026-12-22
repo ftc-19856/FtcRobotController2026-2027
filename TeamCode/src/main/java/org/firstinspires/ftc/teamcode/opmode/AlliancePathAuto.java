@@ -13,13 +13,12 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.pedro.AllianceAutonomousPaths;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 /** Drive to shooting position, pause, then park. No vision or shooting. */
-public abstract class AlliancePathAuto extends OpMode {
+public abstract class AlliancePathAuto extends TurretHomingAuto {
     private FlowerIntake flower;
     public static final double SHOOT_WAIT_MS = 3000;
     private static final double AUTO_LIMIT_SECONDS = 30;
@@ -33,7 +32,7 @@ public abstract class AlliancePathAuto extends OpMode {
     protected abstract AllianceAutonomousPaths createPaths();
 
     @Override
-    public final void init() {
+    protected final void initAuto() {
         flower = FlowerIntake.raiseIfPresent(hardwareMap);
         telemetry = new JoinedTelemetry(telemetry, PanelsTelemetry.INSTANCE.getFtcTelemetry());
         Scheduler.reset();
@@ -46,7 +45,7 @@ public abstract class AlliancePathAuto extends OpMode {
     }
 
     @Override
-    public final void init_loop() {
+    protected final void initAutoLoop() {
         flower.update();
         follower.update();
         showTelemetry();
@@ -58,7 +57,7 @@ public abstract class AlliancePathAuto extends OpMode {
     }
 
     @Override
-    public final void start() {
+    protected final void startAuto() {
         poseMemory.startAuto(follower.localizer, route.start);
         timer.reset();
         routine = routineCommand(
@@ -100,7 +99,7 @@ public abstract class AlliancePathAuto extends OpMode {
         telemetry.addData("Park pose", route.park);
         telemetry.addData("Shooting wait (ms)", SHOOT_WAIT_MS);
         telemetry.addData("Current pose", follower.pose());
-        telemetry.addLine("Path/wait test: no vision, intake, shooter, turret, hood or blocker control.");
+        telemetry.addLine("Path/wait test. The turret homes during INIT.");
         telemetry.update();
     }
 
@@ -116,7 +115,7 @@ public abstract class AlliancePathAuto extends OpMode {
     }
 
     @Override
-    public final void stop() {
+    protected final void stopAuto() {
         if (routine != null) Scheduler.cancel(routine);
         Scheduler.reset();
         if (follower != null) finish("STOPPED");

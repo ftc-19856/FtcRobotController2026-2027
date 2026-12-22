@@ -1,8 +1,9 @@
 package org.firstinspires.ftc.teamcode.opmode;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PwmControl;
+import com.qualcomm.robotcore.hardware.PwmControl.PwmRange;
 import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.RobotConfig;
@@ -53,10 +54,16 @@ final class FlowerIntake {
         up = !teleOp || store.flowerUp();
         if (servo == null) return;
         if (!teleOp) store.saveFlowerUp(true);
+        PwmControl pwm = servo instanceof PwmControl ? (PwmControl) servo : null;
+        if (pwm != null) {
+            double trim = RobotConfig.FLOWER_INTAKE_PWM_TRIM_MICROSECONDS;
+            pwm.setPwmRange(new PwmRange(PwmRange.usPulseLowerDefault + trim,
+                    PwmRange.usPulseUpperDefault + trim));
+        }
         // The arm can sag while unpowered. Its last command cannot tell us how far.
         // Use the same first target that raises the arm successfully in autonomous.
         moveToMiddle();
-        if (servo instanceof ServoImplEx) ((ServoImplEx) servo).setPwmEnable();
+        if (pwm != null) pwm.setPwmEnable();
     }
 
     private void moveToMiddle() {

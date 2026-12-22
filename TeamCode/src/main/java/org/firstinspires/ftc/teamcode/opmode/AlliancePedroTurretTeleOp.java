@@ -18,14 +18,12 @@ import org.firstinspires.ftc.teamcode.util.Toggle;
 
 abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     private static final double FULL_SPEED_TICKS_PER_SECOND = TuningFlywheelControl.FULL_SPEED_TICKS_PER_SECOND;
-    private static final float FLOWER_INTAKE_TRIGGER_THRESHOLD = 0.5f;
     private static final double POSE_LOG_SECONDS = 0.25;
 
     private final String alliance;
     private final Pose autoStart;
     private final double targetX;
-    private final double startingUpY;
-    private final double startingDownY;
+    private final HiveSideSelector hiveSide;
 
     private final Gamepad previousSpeedButtons = new Gamepad();
     private DcMotor intake;
@@ -38,7 +36,6 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     private Toggle intakeToggle;
     private Toggle flowerIntakeToggle;
     private Toggle shootingToggle;
-    private Toggle secondHive;
     private TuningFlywheelControl flywheelControl;
     private double previousSpeedUpdate;
     private double speedTrim;
@@ -59,8 +56,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         this.alliance = alliance;
         this.autoStart = autoStart;
         this.targetX = targetX;
-        this.startingUpY = startingUpY;
-        this.startingDownY = startingDownY;
+        this.hiveSide = new HiveSideSelector(startingUpY, startingDownY);
     }
 
     @Override
@@ -69,6 +65,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         flowerServo = hardwareMap.tryGet(Servo.class, RobotConfig.FLOWER_INTAKE_SERVO);
         if (flowerServo instanceof ServoImplEx) ((ServoImplEx) flowerServo).setPwmDisable();
         super.init();
+        hiveSide.reset();
         driveMode = new TeleOpDriveMode(gamepad1);
         poseMemory = new FieldPoseMemory(hardwareMap, autoStart.x() > 72);
         savedPose = poseMemory.saved();
@@ -154,9 +151,8 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         drive.resetYaw();
         imuOffset = 0;
         intakeToggle = new Toggle(false, gamepad1.x);
-        flowerIntakeToggle = new Toggle(flowerIntake.targetUp(), flowerIntakeTriggerPressed());
+        flowerIntakeToggle = new Toggle(flowerIntake.targetUp(), gamepad1.b);
         shootingToggle = new Toggle(false, gamepad1.y);
-        secondHive = new Toggle(false, gamepad1.b);
         flywheelControl = TuningFlywheelControl.forTeleOp(FULL_SPEED_TICKS_PER_SECOND);
         previousSpeedUpdate = getRuntime();
         speedTrim = 0;
@@ -168,9 +164,18 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     @Override
     public void loop() {
-        secondHive.update(gamepad1.b);
         shootingToggle.update(gamepad1.y);
         super.loop();
+    }
+
+    @Override
+    protected boolean turretHomingEnabled() { return true; }
+
+    @Override
+    protected void pauseForTurretHoming() {
+        setBlocker(false);
+        flywheel.setPower(0);
+        intake.setPower(0);
     }
 
     @Override
@@ -198,10 +203,6 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         drive.driveFieldCentric(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x, yaw);
     }
 
-    private boolean flowerIntakeTriggerPressed() {
-        return gamepad1.right_trigger > FLOWER_INTAKE_TRIGGER_THRESHOLD;
-    }
-
     private void logFlowerCommand() {
         if (flowerServo != null) {
             Log.i("TeleOpFlower", alliance + " command " + flowerIntake.commandedPosition());
@@ -212,9 +213,10 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     protected final double hiveX() { return targetX; }
 
     @Override
-    protected final double hiveY() {
-        return secondHive != null && secondHive.get() ? startingDownY : startingUpY;
-    }
+    protected final double hiveY() { return hiveSide.targetY(); }
+
+    @Override
+    protected final void updateHiveTarget(Pose pose) { hiveSide.update(pose.y()); }
 
     @Override
     protected void afterAimUpdate(Pose pose, double targetAngle, double actualAngle) {
@@ -230,14 +232,17 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
             telemetry.addLine("POSITION LOST: drive to the auto start mark and restart TeleOp.");
         }
         intakeToggle.update(gamepad1.x);
-        flowerIntakeToggle.update(flowerIntakeTriggerPressed());
+        flowerIntakeToggle.update(gamepad1.b);
         boolean flowerIsUp = flowerIntakeToggle.get();
         double previousCommand = flowerIntake.commandedPosition();
         flowerIntake.setUp(flowerIsUp);
         flowerIntake.update();
         if (flowerServo != null && previousCommand != flowerIntake.commandedPosition()) logFlowerCommand();
         double intakePower = FixedTurretIntakeShooterTeleOp.INTAKE_POWER;
-        if (gamepad1.left_bumper) {
+        boolean homing = turretHomingBlocksShooting();
+        if (homing) {
+            intake.setPower(0);
+        } else if (gamepad1.left_bumper) {
             intake.setPower(-intakePower);
         } else {
             intake.setPower(intakeToggle.get() ? intakePower : 0);
@@ -254,7 +259,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         double maxTrim = 0.20 * FULL_SPEED_TICKS_PER_SECOND;
         speedTrim = Math.max(-maxTrim, Math.min(maxTrim,
                 speedTrim + FULL_SPEED_TICKS_PER_SECOND * speedChangePercent / 100.0));
-        double targetSpeed = shootingToggle.get()
+        double targetSpeed = shootingToggle.get() && !homing
                 ? shooterSpeedTarget(baseSpeed + speedTrim, FULL_SPEED_TICKS_PER_SECOND) : 0;
         double encoderSpeed = flywheel.getVelocity();
         double now = getRuntime();
@@ -263,7 +268,9 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         previousSpeedUpdate = now;
 
         boolean requested = gamepad1.a;
-        boolean open = feed.shouldOpen(requested, targetSpeed, encoderSpeed, now);
+        boolean aimBlocksFeed = turretTrackingBlocksShooting()
+                || TurretTracking.outsideShotTolerance(targetAngle, actualAngle);
+        boolean open = feed.shouldOpen(requested && !aimBlocksFeed, targetSpeed, encoderSpeed, now);
         if (open && !blockerOpen) {
             Log.i("TeleOpShooter", String.format(java.util.Locale.US,
                     "%s open, hive %.0f/%.0f, distance %.1f in, target %.0f, actual %.0f ticks/s, power %.3f",
@@ -276,9 +283,10 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
                     "%s source %s | %s | shooter target %.0f actual %.0f | distance %.1f",
                     alliance, poseSource, poseAndTurretLog(), targetSpeed, Math.abs(encoderSpeed), distance));
         }
-        telemetry.addData("Blocker", open ? "Open" : requested ? "Waiting for wheel speed, hold A" : "Closed");
+        telemetry.addData("Blocker", open ? "Open" : !requested ? "Closed"
+                : aimBlocksFeed ? "Waiting for turret aim, hold A" : "Waiting for wheel speed, hold A");
         telemetry.addData("Start pose source", hasFieldPose() ? poseSource : "Pose unavailable");
-        telemetry.addData("Hive X / Y", "%.0f / %.0f", hiveX(), hiveY());
+        telemetry.addData("Automatic hive X / Y", "%.0f / %.0f", hiveX(), hiveY());
         telemetry.addData("Hive distance (in)", Double.isFinite(distance)
                 ? String.format(java.util.Locale.US, "%.1f", distance) : "Unavailable");
         telemetry.addData("Shooter target / actual (ticks/s)", "%.0f / %.0f", targetSpeed, Math.abs(encoderSpeed));
@@ -292,8 +300,9 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
                     flowerIntake.commandedPosition());
         }
         telemetry.addLine("X intake | Hold LB reverse | Hold A to feed at speed");
-        telemetry.addLine("RT toggle flower intake | RB switch pollen / nectar");
-        telemetry.addLine("Y toggle shooter (turret always aims) | B switch hive");
+        telemetry.addLine("B toggle flower intake | RB switch pollen / nectar");
+        telemetry.addLine("Tap LT to home the turret.");
+        telemetry.addLine("Y toggle shooter");
         telemetry.addLine("D-pad up/down: shooter trim +/-5 points. Left/right: +/-1 point.");
     }
 

@@ -11,9 +11,13 @@ final class TurretSettle {
     /** About 1.4 degrees. Run again when a new target or a bump puts it further off than this. */
     static final int RUN_TICKS = 6;
     static final double STOPPED_SECONDS = 0.1;
-    /** Slow down over the last 15 degrees or so, to overshoot less. */
-    static final int SLOW_TICKS = 60;
-    static final double MIN_POWER_FRACTION = 1.0 / 3;
+    // Keep the original power over the last 14 degrees to reduce overshoot.
+    private static final int APPROACH_TICKS = 60;
+    // Start reducing speed about 38 degrees out so the faster sweep has room to settle.
+    private static final int FULL_AIM_POWER_TICKS = 160;
+    private static final double MIN_POWER = 0.05;
+    private static final double APPROACH_POWER = 0.15;
+    private static final double FULL_AIM_POWER = 0.35;
 
     private boolean resting;
     private boolean sampled;
@@ -38,9 +42,16 @@ final class TurretSettle {
         return resting;
     }
 
-    /** Share of full turret power to run with at this distance from the target. */
-    static double powerFraction(int target, int actual) {
+    /** Allow extra power for large aiming moves and taper it away as aim converges. */
+    static double movementPower(int target, int actual, boolean aiming) {
         double error = Math.abs((double) target - actual);
-        return Math.max(MIN_POWER_FRACTION, Math.min(1, error / SLOW_TICKS));
+        if (!aiming || error <= APPROACH_TICKS) {
+            return Math.max(MIN_POWER, APPROACH_POWER * Math.min(1, error / APPROACH_TICKS));
+        }
+        return APPROACH_POWER + (FULL_AIM_POWER - APPROACH_POWER) * aimRamp(error);
+    }
+
+    private static double aimRamp(double ticks) {
+        return Math.max(0, Math.min(1, (ticks - APPROACH_TICKS) / (FULL_AIM_POWER_TICKS - APPROACH_TICKS)));
     }
 }

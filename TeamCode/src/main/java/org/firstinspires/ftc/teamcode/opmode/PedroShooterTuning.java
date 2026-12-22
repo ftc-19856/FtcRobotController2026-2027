@@ -114,7 +114,8 @@ public final class PedroShooterTuning extends PedroHiveTurretAim {
         double distance = Math.hypot(HIVE_X - origin.x(), HIVE_Y - origin.y());
         String readiness = recordingReadiness(targetAngle, actualAngle, distance, targetSpeed, actualSpeed);
 
-        if (gamepad1.left_bumper != blockerOpen) setBlocker(gamepad1.left_bumper);
+        boolean open = gamepad1.left_bumper && !turretTrackingBlocksShooting();
+        if (open != blockerOpen) setBlocker(open);
         boolean intakeOn = gamepad1.right_trigger > 0.5;
         intake.setPower(intakeOn ? FixedTurretIntakeShooterTeleOp.INTAKE_POWER : 0);
         if (trial != null && gamepad1.x && !previous.x) {
