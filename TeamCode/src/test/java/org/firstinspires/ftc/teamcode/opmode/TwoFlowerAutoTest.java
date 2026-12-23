@@ -104,35 +104,17 @@ public class TwoFlowerAutoTest {
         }
     }
 
-    @Test public void blueScansFromItsStartAndTheFlowerClearMirror() {
+    @Test public void eitherBlueShootingPoseCanReachTheNextFlowerAfterItsTagCheck() {
         HiveSideMap map = new HiveSideMap(true);
-        Pose rear = TwoFlowerAuto.blueHiveView(false);
-        Pose start = TwoFlowerAuto.wallStart(true);
-        Pose audience = TwoFlowerAuto.blueHiveView(true);
-        assertEquals(start.x(), rear.x(), 0);
-        assertEquals(start.y(), rear.y(), 0);
-        assertEquals(start.heading(), rear.heading(), 0);
-        assertEquals(rear.x(), audience.x(), 0);
-        assertEquals(90, Math.toDegrees(audience.heading()), 1e-6);
-        assertEquals(3, forward(audience, -RobotConfig.ROBOT_LENGTH_INCHES / 2).y()
-                - HiveSideMap.BLUE_FLOWERS[1][1] - HiveSideMap.FLOWER_RADIUS, 1e-6);
-        for (boolean opposite : new boolean[] {false, true}) {
-            Pose stage = TwoFlowerAuto.blueHiveViewStaging(opposite);
-            Pose view = TwoFlowerAuto.blueHiveView(opposite);
-            assertTrue(map.canTurnAt(stage));
-            assertEquals(view.heading(), stage.heading(), 0);
-            for (int i = 0; i <= 10; i++) {
-                double t = i / 10.0;
-                Pose sample = new Pose(stage.x() + (view.x() - stage.x()) * t,
-                        stage.y() + (view.y() - stage.y()) * t, view.heading());
-                assertTrue(TwoFlowerAuto.clearInBlueHiveLane(sample, opposite));
-                assertTrue(map.clearOfFrame(sample.x(), sample.y()));
-            }
-            assertNotNull(map.route(TwoFlowerAuto.shotPose(true, opposite ? 2 : 0), stage));
-            assertNotNull(map.route(stage, FlowerPickup.staging(true, 0)));
-            assertNotNull(map.route(stage, FlowerPickup.staging(true, 1)));
-            assertNotNull(map.route(stage, TwoFlowerAuto.parkPose(true)));
-        }
+        Pose firstShot = TwoFlowerAuto.shotPose(true, 0);
+        Pose oppositeShot = TwoFlowerAuto.shotPose(true, 2);
+        Pose turn = TwoFlowerAuto.blueFinalTurn();
+        assertEquals(oppositeShot.heading(), turn.heading(), 0);
+        assertTrue(map.segmentAllowed(oppositeShot, turn));
+        assertTrue(map.canTurnAt(turn));
+        assertNotNull(map.route(firstShot, FlowerPickup.staging(true, 1)));
+        assertNotNull(map.route(turn, FlowerPickup.staging(true, 1)));
+        assertNotNull(map.route(turn, TwoFlowerAuto.parkPose(true)));
     }
 
     @Test public void cameraLossAndASingleFlickeringTagDoNotCountAsZeroBlueTags() {
