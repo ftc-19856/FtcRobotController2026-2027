@@ -217,6 +217,7 @@ public abstract class HiveGardenAuto extends TurretHomingAuto {
         limelight = hardwareMap.get(Limelight3A.class, RobotConfig.LIMELIGHT);
         limelight.pipelineSwitch(HIVE_PIPELINE_INDEX);
         limelight.start();
+        tuneCamera(limelight, HIVE_PIPELINE_INDEX, RobotConfig.POLLEN_PIPELINE_INDEX, HIVE_PIPELINE_INDEX);
         search = new OwnSidePollenSearch(follower, limelight, intake, transferColor, map, timer::seconds);
         trimPoints = 0;
         previousButtons.copy(gamepad1);
@@ -285,6 +286,7 @@ public abstract class HiveGardenAuto extends TurretHomingAuto {
                         .setStart(() -> {
                             phase = "SEARCHING FOR POLLEN";
                             search.begin(isBlue());
+                            useTunedCamera(RobotConfig.POLLEN_PIPELINE_INDEX);
                         })
                         .setExecute(search::update)
                         .setDone(search::full)

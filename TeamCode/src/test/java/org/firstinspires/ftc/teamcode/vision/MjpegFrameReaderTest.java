@@ -18,6 +18,20 @@ public class MjpegFrameReaderTest {
         assertArrayEquals(jpeg, MjpegFrameReader.readFrame(new ByteArrayInputStream(stream.toByteArray()), 100));
     }
 
+    @Test public void skipsAFrameWithBytesMissing() throws Exception {
+        byte[] damaged = {(byte) 0xff, (byte) 0xd8, 1, 2, (byte) 0xff, (byte) 0xd9};
+        byte[] whole = {(byte) 0xff, (byte) 0xd8, 5, '\n', 6, 7, (byte) 0xff, (byte) 0xd9};
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        String header = "--boundary\r\nContent-Type: image/jpeg\r\nContent-Length: 8\r\nX-Timestamp: 0\r\n\r\n";
+        for (byte[] jpeg : new byte[][] {damaged, whole, whole}) {
+            stream.write(header.getBytes("US-ASCII"));
+            stream.write(jpeg);
+            stream.write("\r\n".getBytes("US-ASCII"));
+        }
+        assertArrayEquals(whole, MjpegFrameReader.readWholeFrame(
+                new ByteArrayInputStream(stream.toByteArray()), 100));
+    }
+
     @Test(expected = EOFException.class) public void rejectsIncompleteFrame() throws Exception {
         MjpegFrameReader.readFrame(new ByteArrayInputStream(new byte[] {(byte) 0xff, (byte) 0xd8, 1}), 100);
     }

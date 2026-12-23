@@ -208,6 +208,7 @@ public class PedroPollenShootAndPark extends TurretHomingAuto {
             limelight = hardwareMap.get(Limelight3A.class, RobotConfig.LIMELIGHT);
             limelight.pipelineSwitch(RobotConfig.POLLEN_PIPELINE_INDEX);
             limelight.start();
+            tuneCamera(limelight, RobotConfig.POLLEN_PIPELINE_INDEX, RobotConfig.POLLEN_PIPELINE_INDEX);
             cameraPreview = LimelightCameraPreview.start(limelight);
         }
         telemetry.addData("Auto revision", AUTO_REVISION);

@@ -156,6 +156,7 @@ public final class PedroPollenAuto extends TurretHomingAuto {
         limelight = hardwareMap.get(Limelight3A.class, RobotConfig.LIMELIGHT);
         limelight.pipelineSwitch(RobotConfig.POLLEN_PIPELINE_INDEX);
         limelight.start();
+        tuneCamera(limelight, RobotConfig.POLLEN_PIPELINE_INDEX, RobotConfig.POLLEN_PIPELINE_INDEX);
         cameraPreview = LimelightCameraPreview.start(limelight);
         telemetry.addLine("Intake test: set actual starting load with D-pad UP/DOWN before START.");
         telemetry.addData("Starting pollen", "%d / %d", heldPollen, POLLEN_CAPACITY);
