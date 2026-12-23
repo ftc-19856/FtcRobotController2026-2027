@@ -17,15 +17,13 @@ public final class RobotConfig {
     public static final String TRANSFER_COLOR_SENSOR = "transferColor";
     public static final String BLOCKER_SERVO = "blocker";
     public static final String FLOWER_INTAKE_SERVO = "FlowerIntake";
-    // goBILDA 5-turn Torque in position mode moves 0.90 degrees per microsecond.
-    private static final double FLOWER_INTAKE_DEGREES_PER_MICROSECOND = 0.90;
-    // Shift the standard FTC PWM range to align the raised position.
-    public static final double FLOWER_INTAKE_PWM_TRIM_MICROSECONDS =
-            30.0 / FLOWER_INTAKE_DEGREES_PER_MICROSECOND;
-    // The shifted PWM range is 1800 µs wide. Down is 225 degrees back from Up.
-    public static final double FLOWER_INTAKE_UP = 1.0;
+    // The five-turn servo moves 0.90 degrees per µs over the default 600–2400 µs range.
+    private static final double FLOWER_INTAKE_DEGREES_PER_POSITION_UNIT = 1800 * 0.90;
+    // The old Up was 30° beyond the default upper pulse. Raise it another 100° on the preceding turn.
+    public static final double FLOWER_INTAKE_UP =
+            1.0 + (30.0 + 100.0 - 360.0) / FLOWER_INTAKE_DEGREES_PER_POSITION_UNIT;
     public static final double FLOWER_INTAKE_DOWN =
-            FLOWER_INTAKE_UP - 225.0 / (1800 * FLOWER_INTAKE_DEGREES_PER_MICROSECOND);
+            FLOWER_INTAKE_UP - 225.0 / FLOWER_INTAKE_DEGREES_PER_POSITION_UNIT;
     public static final String SHOOTER_SIZE_SERVO = "shooterSize";
     public static final String IMU = "imu";
     public static final String PINPOINT = "pinpoint";

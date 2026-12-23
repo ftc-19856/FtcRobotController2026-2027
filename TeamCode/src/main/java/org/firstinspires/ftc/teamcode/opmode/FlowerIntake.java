@@ -55,11 +55,7 @@ final class FlowerIntake {
         if (servo == null) return;
         if (!teleOp) store.saveFlowerUp(true);
         PwmControl pwm = servo instanceof PwmControl ? (PwmControl) servo : null;
-        if (pwm != null) {
-            double trim = RobotConfig.FLOWER_INTAKE_PWM_TRIM_MICROSECONDS;
-            pwm.setPwmRange(new PwmRange(PwmRange.usPulseLowerDefault + trim,
-                    PwmRange.usPulseUpperDefault + trim));
-        }
+        if (pwm != null) pwm.setPwmRange(PwmRange.defaultRange);
         // The arm can sag while unpowered. Its last command cannot tell us how far.
         // Use the same first target that raises the arm successfully in autonomous.
         moveToMiddle();
