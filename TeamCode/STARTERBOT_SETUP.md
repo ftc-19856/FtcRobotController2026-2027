@@ -101,7 +101,7 @@ as needed. The intake runs forward when the robot starts creeping in.
 The quick wiggle on contact has separate timing.
 
 During INIT, check **Clear / lower (s)** and **Flower 2 approach X (in)**.
-Blue slides from (96, 24) to (86, 24) before the second pickup. It keeps
+Blue reaches (96, 24) before starting a separate slide to (86, 24) for the second pickup. It keeps
 facing the end wall until it backs out and slides away from the midline.
 Use `FlowerPickup.BLUE_SECOND_SHIFT_INCHES` in Panels to adjust this correction
 from 0 to 12 inches toward the midline. Red keeps its original pickup positions.
@@ -112,7 +112,7 @@ stopped moving at the flower. Check that balls entered the intake, too.
 Blue uses each check to choose where to shoot the next flower batch.
 Blue tag IDs 38–45 seen in two frames select the shooting pose on the viewed side.
 Fresh frames with zero Blue tags select the other side. An inconclusive
-check sends the robot to park. Red uses the preload pose for the first flower
+check keeps the current shooting side and the robot proceeds to the flower. Red uses the preload pose for the first flower
 batch and the opposite pose for the second. Leave Pedro Turret TeleOp on
 Automatic to use the final position after auto.
 

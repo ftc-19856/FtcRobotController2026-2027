@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.teamcode.RobotConfig;
 import org.firstinspires.ftc.teamcode.pedro.BlueAlliancePaths;
@@ -17,16 +18,21 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.RedAlliancePaths;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** Shoot the preloads, collect and shoot each flower, then park. */
 public abstract class TwoFlowerAuto extends TurretHomingAuto {
     private enum Phase {
-        INIT, AIM, FEED, CHECK_HIVE, CLEAR_BALL, LOWER, APPROACH, CREEP, UP, DOWN, BACK_OUT, PARK, DONE
+        INIT, AIM, FEED, CHECK_HIVE, CLEAR_BALL, LOWER, APPROACH, SHIFT, CREEP, UP, DOWN, BACK_OUT, PARK, DONE
     }
+    private static final String TAG = "TwoFlowerAuto";
     private static final double WALL_EXIT_INCHES = 8;
     private static final double HIVE_READ_TIMEOUT = 1;
     private static final double MAX_TAG_FRAME_AGE_MS = 150;
+    private static final double APPROACH_TIMEOUT = 4;
+    private static final double BLUE_SECOND_APPROACH_TIMEOUT = 7;
+    private static final double SHIFT_TIMEOUT = 2;
     // Front-right axle offsets from robot center, measured from the team's Main Robot CAD.
     private static final double FRONT_WHEEL_FORWARD = 5.72;
     private static final double RIGHT_WHEEL_OFFSET = 8.13;
@@ -55,6 +61,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
     private double phaseStart;
     private boolean previousBrakeMode;
     private String status;
+    private String parkingReason;
 
     protected abstract boolean isBlue();
 
@@ -87,6 +94,10 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
         HiveGardenAuto.HiveCheck result = HiveGardenAuto.decide(frames, tagFrames);
         return result == HiveGardenAuto.HiveCheck.TIPPED && tagFrames > 0
                 ? HiveGardenAuto.HiveCheck.NO_DECISION : result;
+    }
+
+    static boolean oppositeShotAfterCheck(boolean checkedOppositeSide, HiveGardenAuto.HiveCheck check) {
+        return check == HiveGardenAuto.HiveCheck.TIPPED ? !checkedOppositeSide : checkedOppositeSide;
     }
 
     // Blue faces +Y at the far end of the loading zone. Only the front-right wheel
@@ -166,8 +177,10 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
         hiveFrames = blueTagFrames = 0;
         lastTagIds = new ArrayList<>();
         flowerIndex = 0;
+        goal = staging = approach = null;
         phase = Phase.INIT;
         status = "Back against end wall. Wait for turret home READY.";
+        parkingReason = "";
         showTelemetry();
     }
 
@@ -222,12 +235,13 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
         if (now >= HiveGardenTuning.PARK_START_SECONDS && phase != Phase.PARK
                 && phase != Phase.BACK_OUT) {
             if (phase == Phase.CREEP || phase == Phase.UP || phase == Phase.DOWN) {
+                parkingReason = "Time cutoff during flower pickup";
                 stopDrive();
                 intake.setPower(0);
                 flower.setUp(true);
                 drive(Phase.BACK_OUT, staging);
             } else {
-                park();
+                park("Time cutoff during " + phase);
             }
             return;
         }
@@ -243,7 +257,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
                     enter(Phase.FEED);
                 } else if (elapsed >= 6) {
                     status = aimed ? "Shooter speed timeout" : "Aim timeout";
-                    park();
+                    park(status);
                 } else if (aimed && !ready) {
                     status = "Waiting for shooter speed";
                 }
@@ -251,7 +265,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
             case FEED:
                 if (elapsed < HiveGardenTuning.FEED_SECONDS) break;
                 if (flowerIndex == 2) {
-                    park();
+                    park("Final shots complete");
                 } else {
                     shooter.finishShooting();
                     flower.setUp(true);
@@ -278,18 +292,26 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
                 staging = FlowerPickup.staging(isBlue(), flowerIndex);
                 approach = FlowerPickup.approach(isBlue(), flowerIndex);
                 status = "Approaching flower " + (flowerIndex + 1);
-                drive(Phase.APPROACH, approach);
+                drive(Phase.APPROACH, shiftedPickup() ? staging : approach);
                 break;
             case APPROACH:
                 if (arrived(pose)) {
-                    intake.setPower(1);
-                    status = "Collecting flower " + (flowerIndex + 1);
-                    pickup = new FlowerPickup(approach, pose, now);
-                    follower.manual(Math.max(0, Math.min(0.25, FlowerPickup.CREEP_POWER)), 0, 0);
-                    enter(Phase.CREEP);
-                } else if (elapsed >= 4) {
-                    status = "Approach timeout";
-                    park();
+                    if (shiftedPickup()) {
+                        status = "Sliding into flower 2 pickup lane";
+                        drive(Phase.SHIFT, approach);
+                    } else {
+                        startPickup(pose, now);
+                    }
+                } else if (elapsed >= (isBlue() && flowerIndex == 1
+                        ? BLUE_SECOND_APPROACH_TIMEOUT : APPROACH_TIMEOUT)) {
+                    park("Flower " + (flowerIndex + 1) + " approach timeout");
+                }
+                break;
+            case SHIFT:
+                if (arrived(pose)) {
+                    startPickup(pose, now);
+                } else if (elapsed >= SHIFT_TIMEOUT) {
+                    park("Flower 2 slide timeout");
                 }
                 break;
             case CREEP:
@@ -319,7 +341,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
             case BACK_OUT:
                 if (arrived(pose)) {
                     if (now >= HiveGardenTuning.PARK_START_SECONDS) {
-                        park();
+                        park(parkingReason.isEmpty() ? "Time cutoff after backing out" : parkingReason);
                     } else {
                         intake.setPower(0);
                         flower.setUp(true);
@@ -341,6 +363,15 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
     private void enter(Phase next) {
         phase = next;
         phaseStart = clock.seconds();
+        RobotLog.ii(TAG, "%.2fs %s | %s | pose %s | goal %s", phaseStart, phase, status, follower.pose(), goal);
+    }
+
+    private void startPickup(Pose pose, double now) {
+        intake.setPower(1);
+        status = "Collecting flower " + (flowerIndex + 1);
+        pickup = new FlowerPickup(approach, pose, now);
+        follower.manual(Math.max(0, Math.min(0.25, FlowerPickup.CREEP_POWER)), 0, 0);
+        enter(Phase.CREEP);
     }
 
     private void clearBeforeFlower() {
@@ -351,8 +382,8 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
 
     private void beginHiveCheck() {
         if (limelight == null) {
-            status = "Limelight missing";
-            park();
+            RobotLog.ii(TAG, "Limelight missing. Keeping the current shooting side.");
+            clearBeforeFlower();
             return;
         }
         checkingOppositeSide = blueHiveTipped;
@@ -384,14 +415,11 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
         }
         if (elapsed < HiveGardenTuning.HIVE_CHECK_SECONDS) return;
         HiveGardenAuto.HiveCheck check = hiveViewDecision(hiveFrames, blueTagFrames);
-        if (check != HiveGardenAuto.HiveCheck.NO_DECISION) {
-            blueHiveTipped = check == HiveGardenAuto.HiveCheck.NOT_TIPPED
-                    ? checkingOppositeSide : !checkingOppositeSide;
-            clearBeforeFlower();
-        } else if (elapsed >= Math.max(HIVE_READ_TIMEOUT, HiveGardenTuning.HIVE_CHECK_SECONDS)) {
-            status = "Could not confirm hive side";
-            park();
-        }
+        if (check == HiveGardenAuto.HiveCheck.NO_DECISION && elapsed < HIVE_READ_TIMEOUT) return;
+        blueHiveTipped = oppositeShotAfterCheck(checkingOppositeSide, check);
+        RobotLog.ii(TAG, "Hive check %s (%d/%d Blue tag frames) | Next shot %s",
+                check, blueTagFrames, hiveFrames, shotCell());
+        clearBeforeFlower();
     }
 
     private boolean shootOppositeCell() {
@@ -410,6 +438,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
 
     private void drive(Phase next, Pose target) {
         boolean fromWall = phase == Phase.INIT;
+        boolean leavingShift = phase == Phase.SHIFT && next == Phase.PARK;
         Pose current = fromWall ? start : follower.pose();
         Pose routeStart = fromWall ? wallExit(isBlue()) : current;
         boolean leavingOppositeShot = isBlue() && goal != null && goal.y() == shotPose(true, 2).y()
@@ -427,20 +456,20 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
                 return;
             }
         }
+        if (leavingShift) routeStart = staging;
         List<Pose> points = route(next, routeStart, target);
         if (points == null) {
             finish("No route to " + next);
             return;
         }
-        if (fromWall || leavingOppositeShot) points.add(0, current);
+        if (fromWall || leavingOppositeShot || leavingShift) points.add(0, current);
         follower.follow(HiveGardenAuto.pathThrough(points));
     }
 
     private List<Pose> route(Phase next, Pose current, Pose target) {
-        if (next == Phase.APPROACH && shiftedPickup()) {
-            List<Pose> points = map.route(current, staging);
-            if (points != null) points.add(target);
-            return points;
+        if (next == Phase.SHIFT) {
+            // Turn at staging, then slide with the same heading into the narrow pickup lane.
+            return Arrays.asList(current, target);
         }
         if (next == Phase.BACK_OUT && shiftedPickup()) {
             // Back straight away from the flower, then undo the shift before turning.
@@ -459,12 +488,6 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
             if (points != null) points.add(target);
             return points;
         }
-        if (next == Phase.PARK && shiftedPickup() && !map.onOurSide(current.x())) {
-            // Parking cutoff during the final slide or before the creep.
-            List<Pose> points = map.route(staging, target);
-            if (points != null) points.add(0, current);
-            return points;
-        }
         return map.route(current, target);
     }
 
@@ -473,7 +496,9 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
                 && Math.abs(HiveGardenAuto.normalize(pose.heading() - goal.heading())) <= Math.toRadians(4);
     }
 
-    private void park() {
+    private void park(String reason) {
+        parkingReason = reason;
+        status = reason;
         intake.setPower(0);
         shooter.finishShooting();
         flower.setUp(true);
@@ -487,7 +512,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
 
     private void finish(String reason) {
         status = reason;
-        phase = Phase.DONE;
+        enter(Phase.DONE);
         stop();
     }
 
@@ -507,6 +532,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
     private void showTelemetry() {
         telemetry.addData("Phase", phase);
         telemetry.addData("Status", status);
+        if (!parkingReason.isEmpty()) telemetry.addData("Parking reason", parkingReason);
         telemetry.addData("Pinpoint", pinpoint.getDeviceStatus());
         if (phase == Phase.INIT) {
             telemetry.addData("Start X / Y / deg", "%.1f / %.1f / %.1f",
@@ -517,6 +543,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
             telemetry.addData("Flower 2 approach X (in)", "%.1f", FlowerPickup.approach(isBlue(), 1).x());
         }
         telemetry.addData("Pose", follower.pose());
+        if (goal != null) telemetry.addData("Goal", goal);
         telemetry.addData("Seconds", "%.2f", clock.seconds());
         if (isBlue()) {
             telemetry.addData("Last hive check from", checkingOppositeSide ? "Opposite cell" : "Starting cell");

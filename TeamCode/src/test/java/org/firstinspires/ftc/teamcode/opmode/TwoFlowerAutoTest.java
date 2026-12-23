@@ -126,6 +126,18 @@ public class TwoFlowerAutoTest {
                 TwoFlowerAuto.hiveViewDecision(minFrames, HiveGardenTuning.MIN_TAG_FRAMES));
     }
 
+    @Test public void onlyAConfirmedEmptyViewSwitchesTheNextFlowerShot() {
+        int enoughFrames = HiveGardenTuning.MIN_HIVE_FRAMES;
+        for (boolean fromOpposite : new boolean[] {false, true}) {
+            assertEquals(!fromOpposite, TwoFlowerAuto.oppositeShotAfterCheck(fromOpposite,
+                    TwoFlowerAuto.hiveViewDecision(enoughFrames, 0)));
+            assertEquals(fromOpposite, TwoFlowerAuto.oppositeShotAfterCheck(fromOpposite,
+                    TwoFlowerAuto.hiveViewDecision(0, 0)));
+            assertEquals(fromOpposite, TwoFlowerAuto.oppositeShotAfterCheck(fromOpposite,
+                    TwoFlowerAuto.hiveViewDecision(enoughFrames, 1)));
+        }
+    }
+
     @Test public void onlyBlueSecondPickupSlidesTowardMidlineAndMustStaySquare() {
         for (boolean blue : new boolean[] {true, false}) {
             for (int index = 0; index < 2; index++) {
