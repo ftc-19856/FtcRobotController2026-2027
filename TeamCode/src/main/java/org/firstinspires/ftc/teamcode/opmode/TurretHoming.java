@@ -9,10 +9,10 @@ import java.util.function.Consumer;
 
 /** Finds the mechanical stop at low power and calibrates the straight-ahead encoder count. */
 final class TurretHoming {
-    private static final double SEEK_POWER = 0.24;
-    private static final double CONFIRM_POWER = 0.30;
+    private static final double SEEK_POWER = 0.32;
+    private static final double CONFIRM_POWER = 0.38;
     private static final double CONFIRM_SECONDS = 0.12;
-    private static final double RETURN_POWER = 0.21;
+    private static final double RETURN_POWER = 0.29;
     private static final double STALL_SECONDS = 0.20;
     private static final double SEEK_TIMEOUT_SECONDS = 5.0;
     private static final double BACK_OFF_DEGREES = 10.0;

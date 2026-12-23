@@ -29,22 +29,22 @@ public class TurretHomingTest {
         motor.position = 100;
         home.start(0, SCALE);
         assertEquals(SEEKING, home.state());
-        assertEquals(0.24, motor.power, 0);
+        assertEquals(0.32, motor.power, 0);
 
         motor.position = 513;
         home.update(0.10);
         home.update(0.32);
-        assertEquals(0.30, motor.power, 0);
+        assertEquals(0.38, motor.power, 0);
         home.update(0.46);
         assertEquals(BACKING_OFF, home.state());
         assertEquals(471, motor.target);
-        assertEquals(0.21, motor.power, 0);
+        assertEquals(0.29, motor.power, 0);
         assertEquals(DcMotor.RunMode.RUN_TO_POSITION, motor.mode);
 
         verifyStop(0.82);
         assertEquals(CENTERING, home.state());
         assertEquals(100, motor.target);
-        assertEquals(0.21, motor.power, 0);
+        assertEquals(0.29, motor.power, 0);
         assertEquals(120, TurretZero.atStart(100, SCALE));
         assertTrue(home.blocksShooting());
 
@@ -109,11 +109,11 @@ public class TurretHomingTest {
         motor.position = 100;
         home.start(0, SCALE);
         home.update(0.22);
-        assertEquals(0.30, motor.power, 0);
+        assertEquals(0.38, motor.power, 0);
         motor.position = 108;
         home.update(0.28);
         assertEquals(SEEKING, home.state());
-        assertEquals(0.24, motor.power, 0);
+        assertEquals(0.32, motor.power, 0);
         assertFalse(TurretZero.known(100, SCALE));
 
         motor.position = 513;
