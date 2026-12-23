@@ -156,11 +156,16 @@ public abstract class HiveGardenAuto extends TurretHomingAuto {
     }
 
     static boolean showsOurHive(List<Integer> ids, List<Double> areas, boolean blue) {
-        int first = blue ? BLUE_FIRST_TAG : RED_FIRST_TAG, last = blue ? BLUE_LAST_TAG : RED_LAST_TAG;
         for (int i = 0; i < ids.size(); i++) {
-            if (areas.get(i) >= MIN_TAG_AREA_PERCENT && ids.get(i) >= first && ids.get(i) <= last) return true;
+            if (areas.get(i) >= MIN_TAG_AREA_PERCENT && isHiveTag(ids.get(i), blue)) return true;
         }
         return false;
+    }
+
+    static boolean isHiveTag(int id, boolean blue) {
+        int first = blue ? BLUE_FIRST_TAG : RED_FIRST_TAG;
+        int last = blue ? BLUE_LAST_TAG : RED_LAST_TAG;
+        return id >= first && id <= last;
     }
 
     /** One Pedro path through the points, turning gradually between their headings. */

@@ -89,8 +89,11 @@ and within 3% of the target speed for 80 ms. If either check still fails six
 seconds after START, the robot skips feeding and heads to park. All three
 batches use `PollenShotSpeed.AUTO_POLLEN_PERCENT` (56% by default).
 
-Before each flower pickup, the robot holds the shooting position, stops the
-shooter and closes the blocker. It reverses the intake with the arm up for
+Before each flower pickup, the robot stops the shooter and closes the blocker.
+Blue backs up to (88, 132, 270°) to check the hive with Limelight pipeline 2.
+The rear bumper is three inches from the wall. It drives straight through
+(88, 127, 270°) to clear the wall before turning toward the flower.
+It reverses the intake with the arm up for
 0.35 seconds, stops the intake and lowers the arm. It waits 0.70 seconds
 before driving to the flower. The servo has no angle feedback. Adjust
 `FlowerPickup.CLEAR_BALL_SECONDS` and `FlowerPickup.LOWER_SECONDS` in Panels
@@ -106,10 +109,12 @@ The default Blue correction is 10 inches. On the simulator's standard field
 with perfect odometry, use 0 for X 96. A `CONTACT` message means the robot
 stopped moving at the flower. Check that balls entered the intake, too.
 
-The first flower batch returns to the preload position. The second flower
-batch goes to the tipped side, then the robot parks. The sequence assumes a
-tip after the second batch and does not sense the hive. Leave Pedro Turret
-TeleOp on Automatic to use the final position after auto.
+Blue uses each rear check to choose where to shoot the next flower batch.
+Blue tag IDs 38–45 seen in two frames select the preload shooting pose.
+Fresh frames with zero Blue tags select the opposite pose. An inconclusive
+check sends the robot to park. Red uses the preload pose for the first flower
+batch and the opposite pose for the second. Leave Pedro Turret TeleOp on
+Automatic to use the final position after auto.
 
 The robot parks at the far end of its loading zone. The front-right wheel
 targets 6 inches from the alliance wall and 5 inches inside the end tape.

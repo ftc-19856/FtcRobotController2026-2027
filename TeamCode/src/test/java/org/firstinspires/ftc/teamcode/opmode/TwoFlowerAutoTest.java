@@ -104,6 +104,36 @@ public class TwoFlowerAutoTest {
         }
     }
 
+    @Test public void blueChecksFromTheRearWithRoomForItsSquareChassis() {
+        HiveSideMap map = new HiveSideMap(true);
+        Pose stage = TwoFlowerAuto.blueRearStaging();
+        Pose rear = TwoFlowerAuto.blueRearCheck();
+        assertTrue(map.canTurnAt(stage));
+        assertEquals(stage.x(), rear.x(), 0);
+        assertEquals(270, Math.toDegrees(rear.heading()), 1e-6);
+        assertEquals(stage.heading(), rear.heading(), 0);
+        assertEquals(3, HiveSideMap.FIELD - forward(rear, -RobotConfig.ROBOT_LENGTH_INCHES / 2).y(), 1e-6);
+        assertTrue(map.segmentAllowed(stage, rear));
+        for (int shot : new int[] {0, 2}) {
+            Pose shoot = TwoFlowerAuto.shotPose(true, shot);
+            assertNotNull(map.route(shoot, stage));
+            assertNotNull(map.route(FlowerPickup.staging(true, 0), shoot));
+            assertNotNull(map.route(FlowerPickup.staging(true, 1), shoot));
+        }
+        assertNotNull(map.route(stage, FlowerPickup.staging(true, 0)));
+        assertNotNull(map.route(stage, FlowerPickup.staging(true, 1)));
+        assertNotNull(map.route(stage, TwoFlowerAuto.parkPose(true)));
+    }
+
+    @Test public void cameraLossAndASingleFlickeringTagDoNotCountAsZeroBlueTags() {
+        int minFrames = HiveGardenTuning.MIN_HIVE_FRAMES;
+        assertEquals(HiveGardenAuto.HiveCheck.NO_DECISION, TwoFlowerAuto.rearHiveDecision(0, 0));
+        assertEquals(HiveGardenAuto.HiveCheck.NO_DECISION, TwoFlowerAuto.rearHiveDecision(minFrames, 1));
+        assertEquals(HiveGardenAuto.HiveCheck.TIPPED, TwoFlowerAuto.rearHiveDecision(minFrames, 0));
+        assertEquals(HiveGardenAuto.HiveCheck.NOT_TIPPED,
+                TwoFlowerAuto.rearHiveDecision(minFrames, HiveGardenTuning.MIN_TAG_FRAMES));
+    }
+
     @Test public void onlyBlueSecondPickupSlidesTowardMidlineAndMustStaySquare() {
         for (boolean blue : new boolean[] {true, false}) {
             for (int index = 0; index < 2; index++) {
