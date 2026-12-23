@@ -90,9 +90,11 @@ seconds after START, the robot skips feeding and heads to park. All three
 batches use `PollenShotSpeed.AUTO_POLLEN_PERCENT` (56% by default).
 
 Before each flower pickup, the robot stops the shooter and closes the blocker.
-Blue backs up to (88, 132, 270°) to check the hive with Limelight pipeline 2.
-The rear bumper is three inches from the wall. It drives straight through
-(88, 127, 270°) to clear the wall before turning toward the flower.
+Blue checks the hive with Limelight pipeline 2 from the end where it last shot.
+The rear view is the starting pose (83, 135, 270°). The audience view is
+(83, 19, 90°), ten inches in from the mirrored wall pose to leave three inches
+behind the rear bumper at the flower. The robot holds its heading between each
+view and its staging pose at (88, 127, 270°) or (88, 27, 90°).
 It reverses the intake with the arm up for
 0.35 seconds, stops the intake and lowers the arm. It waits 0.70 seconds
 before driving to the flower. The servo has no angle feedback. Adjust
@@ -109,9 +111,9 @@ The default Blue correction is 10 inches. On the simulator's standard field
 with perfect odometry, use 0 for X 96. A `CONTACT` message means the robot
 stopped moving at the flower. Check that balls entered the intake, too.
 
-Blue uses each rear check to choose where to shoot the next flower batch.
-Blue tag IDs 38–45 seen in two frames select the preload shooting pose.
-Fresh frames with zero Blue tags select the opposite pose. An inconclusive
+Blue uses each check to choose where to shoot the next flower batch.
+Blue tag IDs 38–45 seen in two frames select the shooting pose on the viewed side.
+Fresh frames with zero Blue tags select the other side. An inconclusive
 check sends the robot to park. Red uses the preload pose for the first flower
 batch and the opposite pose for the second. Leave Pedro Turret TeleOp on
 Automatic to use the final position after auto.

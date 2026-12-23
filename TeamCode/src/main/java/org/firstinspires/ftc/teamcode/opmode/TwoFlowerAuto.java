@@ -22,11 +22,11 @@ import java.util.List;
 /** Shoot the preloads, collect and shoot each flower, then park. */
 public abstract class TwoFlowerAuto extends TurretHomingAuto {
     private enum Phase {
-        INIT, AIM, FEED, TO_REAR, CHECK_HIVE, CLEAR_BALL, LOWER, APPROACH, CREEP, UP, DOWN, BACK_OUT, PARK, DONE
+        INIT, AIM, FEED, TO_HIVE_VIEW, CHECK_HIVE, CLEAR_BALL, LOWER, APPROACH, CREEP, UP, DOWN, BACK_OUT, PARK, DONE
     }
     private static final double WALL_EXIT_INCHES = 8;
-    private static final double REAR_BUMPER_GAP = 3;
-    private static final double REAR_TRAVEL_TIMEOUT = 5;
+    private static final double AUDIENCE_FLOWER_GAP = 3;
+    private static final double VIEW_TRAVEL_TIMEOUT = 5;
     private static final double HIVE_READ_TIMEOUT = 1;
     private static final double MAX_TAG_FRAME_AGE_MS = 150;
     // Front-right axle offsets from robot center, measured from the team's Main Robot CAD.
@@ -50,6 +50,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
     private Phase phase;
     private int flowerIndex;
     private boolean blueHiveTipped;
+    private boolean checkingOppositeSide;
     private int hiveFrames, blueTagFrames;
     private double lastTagFrame;
     private List<Integer> lastTagIds;
@@ -84,19 +85,27 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
         return new Pose(shotPose(blue, 0).x(), y, wall.heading());
     }
 
-    // Straighten with room to turn, then back to the camera position facing the hive.
-    static Pose blueRearStaging() {
+    // Straighten before entering either narrow view lane.
+    static Pose blueHiveViewStaging(boolean oppositeSide) {
         Pose exit = wallExit(true);
+        if (oppositeSide) {
+            Pose view = blueHiveView(true);
+            return new Pose(exit.x() + 1, view.y() + WALL_EXIT_INCHES, view.heading());
+        }
         return new Pose(exit.x() + 1, exit.y(), exit.heading());
     }
 
-    static Pose blueRearCheck() {
-        Pose staging = blueRearStaging();
-        return new Pose(staging.x(), HiveSideMap.FIELD - RobotConfig.ROBOT_LENGTH_INCHES / 2 - REAR_BUMPER_GAP,
-                staging.heading());
+    static Pose blueHiveView(boolean oppositeSide) {
+        Pose rear = wallStart(true);
+        if (!oppositeSide) return rear;
+        // Reflect across the field, then stop short of the audience flower's full depth.
+        // Clearance in Y also works when the flower pickup is shifted toward the midline.
+        double mirroredY = HiveSideMap.FIELD - rear.y();
+        double flowerFront = HiveSideMap.BLUE_FLOWERS[1][1] + HiveSideMap.FLOWER_RADIUS;
+        return new Pose(rear.x(), mirroredY + flowerFront + AUDIENCE_FLOWER_GAP, Math.PI / 2);
     }
 
-    static HiveGardenAuto.HiveCheck rearHiveDecision(int frames, int tagFrames) {
+    static HiveGardenAuto.HiveCheck hiveViewDecision(int frames, int tagFrames) {
         HiveGardenAuto.HiveCheck result = HiveGardenAuto.decide(frames, tagFrames);
         return result == HiveGardenAuto.HiveCheck.TIPPED && tagFrames > 0
                 ? HiveGardenAuto.HiveCheck.NO_DECISION : result;
@@ -147,7 +156,17 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
     private boolean onOurSide(Pose pose) {
         return map.onOurSide(pose.x())
                 || (phase == Phase.AIM && flowerIndex == 0 && clearAtWall(isBlue(), pose))
+                || (isBlue() && (clearInBlueHiveLane(pose, false) || clearInBlueHiveLane(pose, true)))
                 || (shiftedPickup() && clearAtSecondFlower(pose, approach));
+    }
+
+    static boolean clearInBlueHiveLane(Pose pose, boolean oppositeSide) {
+        Pose view = blueHiveView(oppositeSide);
+        Pose square = blueHiveViewStaging(oppositeSide);
+        return pose.y() >= Math.min(view.y(), square.y()) - 1.5
+                && pose.y() <= Math.max(view.y(), square.y()) + 1.5
+                && Math.abs(HiveGardenAuto.normalize(pose.heading() - view.heading())) <= Math.toRadians(4)
+                && footprintOnSide(true, pose);
     }
 
     @Override protected final void initAuto() {
@@ -175,6 +194,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
             tuneCamera(limelight, HiveGardenAuto.HIVE_PIPELINE_INDEX, HiveGardenAuto.HIVE_PIPELINE_INDEX);
         }
         blueHiveTipped = false;
+        checkingOppositeSide = false;
         hiveFrames = blueTagFrames = 0;
         lastTagIds = new ArrayList<>();
         flowerIndex = 0;
@@ -269,15 +289,17 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
                     flower.setUp(true);
                     intake.setPower(0);
                     if (isBlue()) {
-                        status = "Backing up for hive check before flower " + (flowerIndex + 1);
-                        drive(Phase.TO_REAR, blueRearCheck());
+                        checkingOppositeSide = blueHiveTipped;
+                        status = "Driving to hive view before flower " + (flowerIndex + 1);
+                        drive(Phase.TO_HIVE_VIEW, blueHiveView(checkingOppositeSide));
                     } else {
                         clearBeforeFlower();
                     }
                 }
                 break;
-            case TO_REAR:
-                if (arrived(pose)) {
+            case TO_HIVE_VIEW:
+                if (arrived(pose) || reachedRearWallView(pose)) {
+                    stopDrive();
                     if (limelight == null) {
                         status = "Limelight missing";
                         park();
@@ -289,13 +311,13 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
                     lastTagFrame = latest == null ? Double.NaN : latest.getTimestamp();
                     status = "Checking for Blue hive tags";
                     enter(Phase.CHECK_HIVE);
-                } else if (elapsed >= REAR_TRAVEL_TIMEOUT) {
-                    status = "Rear camera pose timeout";
+                } else if (elapsed >= VIEW_TRAVEL_TIMEOUT) {
+                    status = "Hive camera pose timeout";
                     park();
                 }
                 break;
             case CHECK_HIVE:
-                checkRearHive(elapsed);
+                checkHive(elapsed);
                 break;
             case CLEAR_BALL:
                 if (elapsed < FlowerPickup.CLEAR_BALL_SECONDS) break;
@@ -380,7 +402,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
         enter(Phase.CLEAR_BALL);
     }
 
-    private void checkRearHive(double elapsed) {
+    private void checkHive(double elapsed) {
         LLResult result = limelight.getLatestResult();
         if (result != null && result.getPipelineIndex() == HiveGardenAuto.HIVE_PIPELINE_INDEX
                 && result.getStaleness() <= MAX_TAG_FRAME_AGE_MS && Double.isFinite(result.getTimestamp())
@@ -399,12 +421,13 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
             if (found) blueTagFrames++;
         }
         if (elapsed < HiveGardenTuning.HIVE_CHECK_SECONDS) return;
-        HiveGardenAuto.HiveCheck check = rearHiveDecision(hiveFrames, blueTagFrames);
+        HiveGardenAuto.HiveCheck check = hiveViewDecision(hiveFrames, blueTagFrames);
         if (check != HiveGardenAuto.HiveCheck.NO_DECISION) {
-            blueHiveTipped = check == HiveGardenAuto.HiveCheck.TIPPED;
+            blueHiveTipped = check == HiveGardenAuto.HiveCheck.NOT_TIPPED
+                    ? checkingOppositeSide : !checkingOppositeSide;
             clearBeforeFlower();
         } else if (elapsed >= Math.max(HIVE_READ_TIMEOUT, HiveGardenTuning.HIVE_CHECK_SECONDS)) {
-            status = "Could not confirm hive side from rear";
+            status = "Could not confirm hive side";
             park();
         }
     }
@@ -425,6 +448,8 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
 
     private void drive(Phase next, Pose target) {
         boolean fromWall = phase == Phase.INIT;
+        boolean fromHiveView = phase == Phase.TO_HIVE_VIEW || phase == Phase.CHECK_HIVE
+                || phase == Phase.CLEAR_BALL || phase == Phase.LOWER;
         Pose current = fromWall ? start : follower.pose();
         goal = target;
         enter(next);
@@ -433,23 +458,29 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
             return;
         }
         Pose routeStart = fromWall ? wallExit(isBlue()) : current;
-        boolean leavingRear = isBlue() && !fromWall && next != Phase.TO_REAR
-                && current.y() > blueRearStaging().y();
-        if (leavingRear) routeStart = blueRearStaging();
-        List<Pose> points = leavingRear && !map.segmentAllowed(current, routeStart)
-                ? null : route(next, routeStart, target);
+        Pose square = blueHiveViewStaging(checkingOppositeSide);
+        boolean leavingView = isBlue() && fromHiveView && next != Phase.TO_HIVE_VIEW
+                && (checkingOppositeSide ? current.y() < square.y() : current.y() > square.y());
+        if (leavingView) {
+            if (!clearInBlueHiveLane(current, checkingOppositeSide)) {
+                finish("Outside hive view lane");
+                return;
+            }
+            routeStart = square;
+        }
+        List<Pose> points = route(next, routeStart, target);
         if (points == null) {
             finish("No route to " + next);
             return;
         }
-        if (fromWall || leavingRear) points.add(0, current);
+        if (fromWall || leavingView) points.add(0, current);
         follower.follow(HiveGardenAuto.pathThrough(points));
     }
 
     private List<Pose> route(Phase next, Pose current, Pose target) {
-        if (next == Phase.TO_REAR) {
-            Pose square = blueRearStaging();
-            if (!map.canTurnAt(square) || !map.segmentAllowed(square, target)) return null;
+        if (next == Phase.TO_HIVE_VIEW) {
+            Pose square = blueHiveViewStaging(checkingOppositeSide);
+            if (!map.canTurnAt(square) || !clearInBlueHiveLane(target, checkingOppositeSide)) return null;
             List<Pose> points = map.route(current, square);
             if (points != null) points.add(target);
             return points;
@@ -488,6 +519,15 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
     private boolean arrived(Pose pose) {
         return !follower.isBusy() && Math.hypot(pose.x() - goal.x(), pose.y() - goal.y()) <= 1.5
                 && Math.abs(HiveGardenAuto.normalize(pose.heading() - goal.heading())) <= Math.toRadians(4);
+    }
+
+    private boolean reachedRearWallView(Pose pose) {
+        if (checkingOppositeSide || !clearInBlueHiveLane(pose, false)
+                || Math.abs(pose.x() - goal.x()) > 1.5) return false;
+        // Brake as the chassis reaches the wall rather than holding PID pressure against it.
+        double halfDepth = (RobotConfig.ROBOT_LENGTH_INCHES * Math.abs(Math.sin(pose.heading()))
+                + RobotConfig.ROBOT_WIDTH_INCHES * Math.abs(Math.cos(pose.heading()))) / 2;
+        return HiveSideMap.FIELD - pose.y() - halfDepth <= 0.5;
     }
 
     private void park() {
@@ -536,7 +576,7 @@ public abstract class TwoFlowerAuto extends TurretHomingAuto {
         telemetry.addData("Pose", follower.pose());
         telemetry.addData("Seconds", "%.2f", clock.seconds());
         if (isBlue()) {
-            telemetry.addData("Rear hive view", blueRearCheck());
+            telemetry.addData("Hive camera view", blueHiveView(checkingOppositeSide));
             telemetry.addData("Blue tag frames / total", "%d / %d", blueTagFrames, hiveFrames);
             telemetry.addData("Last tag IDs", lastTagIds);
             telemetry.addData("Selected hive shot", shotCell());

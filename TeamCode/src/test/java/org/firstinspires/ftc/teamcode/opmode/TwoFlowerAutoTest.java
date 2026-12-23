@@ -104,34 +104,44 @@ public class TwoFlowerAutoTest {
         }
     }
 
-    @Test public void blueChecksFromTheRearWithRoomForItsSquareChassis() {
+    @Test public void blueScansFromItsStartAndTheFlowerClearMirror() {
         HiveSideMap map = new HiveSideMap(true);
-        Pose stage = TwoFlowerAuto.blueRearStaging();
-        Pose rear = TwoFlowerAuto.blueRearCheck();
-        assertTrue(map.canTurnAt(stage));
-        assertEquals(stage.x(), rear.x(), 0);
-        assertEquals(270, Math.toDegrees(rear.heading()), 1e-6);
-        assertEquals(stage.heading(), rear.heading(), 0);
-        assertEquals(3, HiveSideMap.FIELD - forward(rear, -RobotConfig.ROBOT_LENGTH_INCHES / 2).y(), 1e-6);
-        assertTrue(map.segmentAllowed(stage, rear));
-        for (int shot : new int[] {0, 2}) {
-            Pose shoot = TwoFlowerAuto.shotPose(true, shot);
-            assertNotNull(map.route(shoot, stage));
-            assertNotNull(map.route(FlowerPickup.staging(true, 0), shoot));
-            assertNotNull(map.route(FlowerPickup.staging(true, 1), shoot));
+        Pose rear = TwoFlowerAuto.blueHiveView(false);
+        Pose start = TwoFlowerAuto.wallStart(true);
+        Pose audience = TwoFlowerAuto.blueHiveView(true);
+        assertEquals(start.x(), rear.x(), 0);
+        assertEquals(start.y(), rear.y(), 0);
+        assertEquals(start.heading(), rear.heading(), 0);
+        assertEquals(rear.x(), audience.x(), 0);
+        assertEquals(90, Math.toDegrees(audience.heading()), 1e-6);
+        assertEquals(3, forward(audience, -RobotConfig.ROBOT_LENGTH_INCHES / 2).y()
+                - HiveSideMap.BLUE_FLOWERS[1][1] - HiveSideMap.FLOWER_RADIUS, 1e-6);
+        for (boolean opposite : new boolean[] {false, true}) {
+            Pose stage = TwoFlowerAuto.blueHiveViewStaging(opposite);
+            Pose view = TwoFlowerAuto.blueHiveView(opposite);
+            assertTrue(map.canTurnAt(stage));
+            assertEquals(view.heading(), stage.heading(), 0);
+            for (int i = 0; i <= 10; i++) {
+                double t = i / 10.0;
+                Pose sample = new Pose(stage.x() + (view.x() - stage.x()) * t,
+                        stage.y() + (view.y() - stage.y()) * t, view.heading());
+                assertTrue(TwoFlowerAuto.clearInBlueHiveLane(sample, opposite));
+                assertTrue(map.clearOfFrame(sample.x(), sample.y()));
+            }
+            assertNotNull(map.route(TwoFlowerAuto.shotPose(true, opposite ? 2 : 0), stage));
+            assertNotNull(map.route(stage, FlowerPickup.staging(true, 0)));
+            assertNotNull(map.route(stage, FlowerPickup.staging(true, 1)));
+            assertNotNull(map.route(stage, TwoFlowerAuto.parkPose(true)));
         }
-        assertNotNull(map.route(stage, FlowerPickup.staging(true, 0)));
-        assertNotNull(map.route(stage, FlowerPickup.staging(true, 1)));
-        assertNotNull(map.route(stage, TwoFlowerAuto.parkPose(true)));
     }
 
     @Test public void cameraLossAndASingleFlickeringTagDoNotCountAsZeroBlueTags() {
         int minFrames = HiveGardenTuning.MIN_HIVE_FRAMES;
-        assertEquals(HiveGardenAuto.HiveCheck.NO_DECISION, TwoFlowerAuto.rearHiveDecision(0, 0));
-        assertEquals(HiveGardenAuto.HiveCheck.NO_DECISION, TwoFlowerAuto.rearHiveDecision(minFrames, 1));
-        assertEquals(HiveGardenAuto.HiveCheck.TIPPED, TwoFlowerAuto.rearHiveDecision(minFrames, 0));
+        assertEquals(HiveGardenAuto.HiveCheck.NO_DECISION, TwoFlowerAuto.hiveViewDecision(0, 0));
+        assertEquals(HiveGardenAuto.HiveCheck.NO_DECISION, TwoFlowerAuto.hiveViewDecision(minFrames, 1));
+        assertEquals(HiveGardenAuto.HiveCheck.TIPPED, TwoFlowerAuto.hiveViewDecision(minFrames, 0));
         assertEquals(HiveGardenAuto.HiveCheck.NOT_TIPPED,
-                TwoFlowerAuto.rearHiveDecision(minFrames, HiveGardenTuning.MIN_TAG_FRAMES));
+                TwoFlowerAuto.hiveViewDecision(minFrames, HiveGardenTuning.MIN_TAG_FRAMES));
     }
 
     @Test public void onlyBlueSecondPickupSlidesTowardMidlineAndMustStaySquare() {
