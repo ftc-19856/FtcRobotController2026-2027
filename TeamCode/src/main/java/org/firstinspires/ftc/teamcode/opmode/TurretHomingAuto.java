@@ -18,8 +18,10 @@ abstract class TurretHomingAuto extends OpMode {
     private int finalPipeline;
     private boolean cameraStarted;
     private boolean previousA, previousY;
+    private boolean stopped;
 
     @Override public final void init() {
+        stopped = false;
         camera = null;
         initAuto();
         DcMotor turret = hardwareMap.tryGet(DcMotor.class, RobotConfig.TURRET_MOTOR);
@@ -56,10 +58,16 @@ abstract class TurretHomingAuto extends OpMode {
         startAuto();
     }
 
-    @Override public final void stop() {
-        if (turretHoming != null) turretHoming.cancel();
-        stopAuto();
-        if (camera != null) camera.close();
+    @Override public final synchronized void stop() {
+        // Two Flower can finish parking before the SDK's final stop callback.
+        if (stopped) return;
+        stopped = true;
+        try {
+            if (turretHoming != null) turretHoming.cancel();
+            stopAuto();
+        } finally {
+            if (camera != null) camera.close();
+        }
     }
 
     /** Call in initAuto: set these pipelines up from Camera Calibration in INIT, ending on finalPipeline. */

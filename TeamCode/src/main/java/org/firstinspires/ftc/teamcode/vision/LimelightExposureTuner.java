@@ -44,8 +44,8 @@ public final class LimelightExposureTuner implements AutoCloseable {
      * Sets up each pipeline in turn, then leaves the camera on finalPipeline. Only for INIT. The
      * view names the auto. With remember, saves how bright it looks now as its normal light.
      */
-    public void tune(String view, boolean remember, int finalPipeline, int... pipelines) {
-        if (busy) return;
+    public synchronized void tune(String view, boolean remember, int finalPipeline, int... pipelines) {
+        if (busy || closed) return;
         busy = true;
         cancelled = false;
         for (int pipeline : pipelines) load(pipeline);
@@ -75,7 +75,7 @@ public final class LimelightExposureTuner implements AutoCloseable {
     public void finish() { cancelled = true; }
 
     /** Call after switching pipelines: that makes the Limelight reload its web page settings. */
-    public void apply(int pipeline) {
+    public synchronized void apply(int pipeline) {
         ExposureSearch.Settings settings = best(pipeline);
         if (settings == null || closed) return;
         worker.execute(() -> {
@@ -98,10 +98,12 @@ public final class LimelightExposureTuner implements AutoCloseable {
     }
 
     /** Puts the web page settings back on whichever pipeline is loaded. */
-    @Override public void close() {
+    @Override public synchronized void close() {
+        if (closed) return;
         cancelled = true;
         closed = true;
         worker.execute(() -> {
+            if (page.isEmpty()) return;
             try {
                 LimelightApi.waitForSwitch(); // The auto may have just switched pipelines.
                 ExposureSearch.Settings settings = page.get(LimelightApi.currentPipeline());
