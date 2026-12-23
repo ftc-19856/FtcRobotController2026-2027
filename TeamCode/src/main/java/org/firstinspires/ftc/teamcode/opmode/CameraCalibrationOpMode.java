@@ -31,7 +31,7 @@ public final class CameraCalibrationOpMode extends OpMode {
         limelight = hardwareMap.get(Limelight3A.class, RobotConfig.LIMELIGHT);
         limelight.start();
         preview = LimelightCameraPreview.start(limelight);
-        calibrator = new LimelightCalibrator(limelight);
+        calibrator = new LimelightCalibrator(limelight, PedroPollenShootAndPark.MIN_AREA_PERCENT);
         calibrator.select(HiveGardenAuto.HIVE_PIPELINE_INDEX);
         previousLeft = gamepad1.dpad_left;
         previousRight = gamepad1.dpad_right;
@@ -54,7 +54,7 @@ public final class CameraCalibrationOpMode extends OpMode {
         telemetry.addLine("No motors or servos move. D-pad left: tags | right: pollen | A: calibrate | X: save");
         boolean pollen = calibrator.pipeline() == RobotConfig.POLLEN_PIPELINE_INDEX;
         telemetry.addLine(pollen
-                ? "Put ONE pollen at pickup distance. Press A only if the target is on real pollen, not something else yellow."
+                ? "Place one pollen 4-5 ft away and press A. Check the box on that ball before saving with X."
                 : "Park where the auto checks the hive, with the tags in view, then press A.");
         calibrator.addTelemetry(telemetry);
         showTarget(pollen);

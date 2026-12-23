@@ -9,6 +9,8 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.RobotConfig;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -18,11 +20,10 @@ public final class LimelightCalibrator implements AutoCloseable {
     private static final String TAG = "CameraCalibrate";
     private static final int FRAMES = 20;
     private static final long FRAMES_TIMEOUT_MS = 600;
-    /** The target is still the same POLLEN if it hasn't moved or changed size by more than this. */
-    private static final double SAME_DEGREES = 4;
-    private static final double SAME_AREA_TIMES = 3;
+    private static final double MIN_POLLEN_RATE = 0.80;
 
     private final Limelight3A limelight;
+    private final double minPollenArea;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, TAG);
         thread.setDaemon(true);
@@ -35,7 +36,10 @@ public final class LimelightCalibrator implements AutoCloseable {
     private volatile String savedText = "";
     private volatile CameraCalibration found;
 
-    public LimelightCalibrator(Limelight3A limelight) { this.limelight = limelight; }
+    public LimelightCalibrator(Limelight3A limelight, double minPollenArea) {
+        this.limelight = limelight;
+        this.minPollenArea = minPollenArea;
+    }
 
     public boolean busy() { return busy; }
 
@@ -63,26 +67,31 @@ public final class LimelightCalibrator implements AutoCloseable {
             LimelightApi.Page page = LimelightApi.page(pipeline);
             CameraCalibration saved = loadSaved(pipeline);
             ExposureSearch.Settings current = saved == null ? page.settings : saved.settings();
-            LLResult target = limelight.getLatestResult();
-            boolean visible = target != null && target.isValid() && target.getPipelineIndex() == pipeline
-                    && target.getStaleness() < 200;
-            ExposureSearch.Camera camera = camera(page.area, pollen ? target : null);
-            if (pollen && !visible) {
-                double level = ExposureSearch.matchBrightness(camera, ExposureSearch.MOVING,
+            LLResult reference = pollen ? findPollen() : null;
+            if (pollen && reference == null) {
+                message = "Looking for pollen at a better brightness. Keep the ball still.";
+                ExposureSearch.Camera preview = camera(page.area, null);
+                double level = ExposureSearch.matchBrightness(preview, ExposureSearch.MOVING,
                         CameraTuning.START_BRIGHTNESS, CameraTuning.MAX_HIGHLIGHT);
-                camera.apply(ExposureSearch.MOVING.settings(level));
-                return "No pollen was seen, so only the brightness was set. If the target is on the pollen now, press A again.";
+                preview.apply(ExposureSearch.MOVING.settings(level));
+                reference = findPollen();
+                if (reference == null) return "No pollen found. Check the ball in the preview and press A again.";
             }
-            ExposureSearch.Found best = pollen
-                    ? ExposureSearch.calibrate(camera, current, CameraTuning.START_BRIGHTNESS,
-                            CameraTuning.MAX_HIGHLIGHT, ExposureSearch.MOVING)
-                    : ExposureSearch.calibrate(camera, current, CameraTuning.START_BRIGHTNESS,
-                            CameraTuning.MAX_HIGHLIGHT, ExposureSearch.STEADY, ExposureSearch.MOVING);
+            ExposureSearch.Camera camera = camera(page.area, reference);
+            ExposureSearch.Found best = ExposureSearch.calibrate(camera, current,
+                    CameraTuning.START_BRIGHTNESS, CameraTuning.MAX_HIGHLIGHT,
+                    pollen ? ExposureSearch.Target.POLLEN : ExposureSearch.Target.TAGS);
             if (best == null) {
                 return "NOTHING READ at any setting. Check that the " + (pollen ? "pollen is" : "tags are")
                         + " in view, then press A again.";
             }
             double reading = camera.reading();
+            if (pollen && Math.min(best.reading, reading) < MIN_POLLEN_RATE) {
+                camera.apply(current);
+                return String.format(Locale.US, "Unsteady pollen (%.0f%% sweep, %.0f%% recheck). "
+                        + "Need %.0f%% in both. Check the box and press A again.",
+                        best.reading * 100, reading * 100, MIN_POLLEN_RATE * 100);
+            }
             found = new CameraCalibration(Math.round(best.settings.exposure),
                     Math.round(best.settings.gain * 10) / 10.0, LimelightApi.pictureBrightness(page.area)[0]);
             return pollen
@@ -180,38 +189,69 @@ public final class LimelightCalibrator implements AutoCloseable {
             }
 
             @Override public double reading() throws InterruptedException {
-                double seen = readFrames(pollen);
+                double seen = scoreFrames(pollen);
+                if (pollen != null) {
+                    message = String.format(Locale.US, "Testing %s | pollen in %.0f%% of frames", now, seen * 100);
+                }
                 Log.i(TAG, now + ": reading " + seen);
                 return seen;
             }
         };
     }
 
-    /** Tags per frame, or with a POLLEN target, the share of frames that show that same target. */
-    private double readFrames(LLResult pollen) throws InterruptedException {
-        double lastFrame = Double.NaN, total = 0;
-        int frames = 0;
+    private List<LLResult> readFrames() throws InterruptedException {
+        List<LLResult> frames = new ArrayList<>(FRAMES);
+        double lastFrame = Double.NaN;
         long end = System.nanoTime() + FRAMES_TIMEOUT_MS * 1_000_000;
-        while (frames < FRAMES && System.nanoTime() < end) {
+        while (frames.size() < FRAMES && System.nanoTime() < end) {
+            if (closed) throw new InterruptedException();
             LLResult result = limelight.getLatestResult();
             if (result != null && result.getPipelineIndex() == pipeline && result.getStaleness() < 100
-                    && result.getTimestamp() != lastFrame) {
+                    && Double.isFinite(result.getTimestamp()) && result.getTimestamp() != lastFrame) {
                 lastFrame = result.getTimestamp();
-                frames++;
-                if (pollen == null) {
-                    if (result.getFiducialResults() != null) total += result.getFiducialResults().size();
-                } else if (result.isValid() && sameTarget(pollen, result)) {
-                    total++;
-                }
+                frames.add(result);
             }
             Thread.sleep(5);
         }
-        return frames == 0 ? 0 : total / frames;
+        return frames;
     }
 
-    private static boolean sameTarget(LLResult a, LLResult b) {
-        double times = b.getTa() / a.getTa();
-        return Math.hypot(a.getTx() - b.getTx(), a.getTy() - b.getTy()) <= SAME_DEGREES
-                && times <= SAME_AREA_TIMES && times >= 1 / SAME_AREA_TIMES;
+    /** A small, flickering ball can be absent in the exact frame when A is pressed. */
+    private LLResult findPollen() throws InterruptedException {
+        LLResult best = null;
+        for (LLResult frame : readFrames()) {
+            if (usablePollen(frame) && (best == null || frame.getTa() > best.getTa())) best = frame;
+        }
+        return best;
+    }
+
+    private boolean usablePollen(LLResult frame) {
+        return frame.isValid() && Double.isFinite(frame.getTx()) && Double.isFinite(frame.getTy())
+                && Double.isFinite(frame.getTa()) && frame.getTa() > 0 && frame.getTa() >= minPollenArea;
+    }
+
+    /** Tags per frame, or the fraction of frames showing the same stationary ball. */
+    private double scoreFrames(LLResult pollen) throws InterruptedException {
+        List<LLResult> frames = readFrames();
+        if (frames.isEmpty()) return 0;
+        double total = 0;
+        for (LLResult frame : frames) {
+            if (pollen == null) {
+                if (frame.getFiducialResults() != null) total += frame.getFiducialResults().size();
+            } else if (usablePollen(frame)) {
+                double offset = Math.hypot(pollen.getTx() - frame.getTx(), pollen.getTy() - frame.getTy());
+                if (samePollen(offset, frame.getTa() / pollen.getTa())) total++;
+            }
+        }
+        // Slower pipelines may yield fewer than 20 frames. Reject a stalled pollen feed.
+        if (pollen != null && frames.size() < FRAMES / 2) return 0;
+        return total / frames.size();
+    }
+
+    static boolean samePollen(double offsetDegrees, double areaRatio) {
+        // A dim image may show only a fragment. A much larger box is credible when its
+        // center stays tightly aligned, but a shrinking fragment should not win the sweep.
+        return offsetDegrees <= 4 && areaRatio >= 1.0 / 3
+                && (areaRatio <= 3 || offsetDegrees <= 1.5);
     }
 }

@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.vision;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -9,10 +10,9 @@ import org.junit.Test;
 
 public class ExposureSearchTest {
     private static final ExposureSearch.Settings PAGE = new ExposureSearch.Settings(2916, 9.6);
-    private static final ExposureSearch.Ramp[] RAMPS = {ExposureSearch.STEADY, ExposureSearch.MOVING};
 
     /** A room this many times brighter than one where exposure 1000 gain 10 gives brightness 90. */
-    private static final class Room implements ExposureSearch.Camera {
+    private static class Room implements ExposureSearch.Camera {
         double light;
         double highlight = 1.7;
         double readsFrom = 0, readsTo = 0; // Light on the sensor between which the target reads.
@@ -40,7 +40,7 @@ public class ExposureSearchTest {
     }
 
     @Test public void brightnessIsMatchedInDimAndBrightRooms() throws Exception {
-        for (ExposureSearch.Ramp ramp : RAMPS) {
+        for (ExposureSearch.Ramp ramp : ExposureSearch.Target.TAGS.ramps) {
             for (double light : new double[] {0.2, 1, 5, 50}) {
                 Room room = new Room(light);
                 room.apply(ramp.settings(ExposureSearch.matchBrightness(room, ramp, 90, 235)));
@@ -61,7 +61,7 @@ public class ExposureSearchTest {
         Room room = new Room(1);
         room.readsFrom = 0.25;
         room.readsTo = 1.5;
-        ExposureSearch.Found found = ExposureSearch.calibrate(room, PAGE, 90, 235, RAMPS);
+        ExposureSearch.Found found = ExposureSearch.calibrate(room, PAGE, 90, 235, ExposureSearch.Target.TAGS);
         assertEquals(4, found.reading, 0);
         assertEquals(found.settings, room.now);
         // Still reads with the light half again brighter or dimmer.
@@ -76,7 +76,7 @@ public class ExposureSearchTest {
         room.readsFrom = 0.9;
         room.readsTo = 2;
         room.maxExposureToRead = 1700.001;
-        assertEquals(4, ExposureSearch.calibrate(room, PAGE, 90, 235, RAMPS).reading, 0);
+        assertEquals(4, ExposureSearch.calibrate(room, PAGE, 90, 235, ExposureSearch.Target.TAGS).reading, 0);
         assertTrue(room.now.exposure <= 1700.001);
     }
 
@@ -84,7 +84,7 @@ public class ExposureSearchTest {
         Room room = new Room(0.001);
         room.readsFrom = 0.00279;
         room.readsTo = 0.00281;
-        assertEquals(PAGE, ExposureSearch.calibrate(room, PAGE, 90, 235, RAMPS).settings);
+        assertEquals(PAGE, ExposureSearch.calibrate(room, PAGE, 90, 235, ExposureSearch.Target.TAGS).settings);
         assertEquals(PAGE, room.now);
     }
 
@@ -92,8 +92,35 @@ public class ExposureSearchTest {
         Room room = new Room(1);
         room.readsFrom = 1e6;
         room.readsTo = 1e7;
-        assertNull(ExposureSearch.calibrate(room, PAGE, 90, 235, RAMPS));
+        assertNull(ExposureSearch.calibrate(room, PAGE, 90, 235, ExposureSearch.Target.TAGS));
         assertEquals(PAGE, room.now);
+    }
+
+    @Test public void pollenBreaksTiesNearTheBrightnessMatchInsteadOfTheDarkestSetting() throws Exception {
+        // Recorded close-range sweep. Both the darkest setting and one just below
+        // the brightness match saw the ball in every frame.
+        Room room = new Room(1) {
+            final double[] scores = {1, 0, 0, .05, .8, 1, .5, .7, 0, 0, 0, 0, 0};
+            int index = -1;
+            @Override public double reading() {
+                if (index < 0) {
+                    index = 0;
+                    return 1; // Previously saved setting.
+                }
+                return scores[index++];
+            }
+        };
+        ExposureSearch.Found found = ExposureSearch.calibrate(room, PAGE, 90, 235, ExposureSearch.Target.POLLEN);
+        assertEquals(1, found.reading, 0);
+        assertTrue(room.brightness()[0] > 65);
+        assertTrue(room.brightness()[0] < 90);
+    }
+
+    @Test public void distantPollenCanGrowFromAFragmentWithoutSwitchingToAnotherBall() {
+        assertTrue(LimelightCalibrator.samePollen(0.7, 0.1459 / 0.0111));
+        assertFalse(LimelightCalibrator.samePollen(3, 0.1459 / 0.0111));
+        assertFalse(LimelightCalibrator.samePollen(0.7, 0.0111 / 0.1459));
+        assertFalse(LimelightCalibrator.samePollen(5, 1));
     }
 
     @Test public void nudgeBringsBackTheBrightnessForSmallChanges() throws Exception {
@@ -130,7 +157,7 @@ public class ExposureSearchTest {
     }
 
     @Test public void rampsOnlyGetBrighterAndCoverTheirWholeRange() {
-        for (ExposureSearch.Ramp ramp : RAMPS) {
+        for (ExposureSearch.Ramp ramp : ExposureSearch.Target.TAGS.ramps) {
             double previous = 0;
             for (int i = 0; i <= 100; i++) {
                 ExposureSearch.Settings s = ramp.settings(i / 100.0);

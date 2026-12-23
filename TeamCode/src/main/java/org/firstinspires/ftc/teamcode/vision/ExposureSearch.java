@@ -23,6 +23,14 @@ final class ExposureSearch {
     static final Ramp MOVING = new Ramp(new double[][] {{20, 6}, {1000, 6}, {1000, 20}, {1700, 30},
             {1700, MAX_GAIN}});
 
+    enum Target {
+        TAGS(STEADY, MOVING), POLLEN(MOVING);
+
+        final Ramp[] ramps;
+
+        Target(Ramp... ramps) { this.ramps = ramps; }
+    }
+
     interface Camera {
         void apply(Settings settings) throws IOException, InterruptedException;
         /** Median and 90th percentile brightness, 0-255. */
@@ -108,13 +116,14 @@ final class ExposureSearch {
      * stretch that reads best, so a small change in the light afterwards matters least. The current
      * settings stay if they read better. Null if nothing reads the target.
      */
-    static Found calibrate(Camera camera, Settings current, double brightness, double maxHighlight, Ramp... ramps)
+    static Found calibrate(Camera camera, Settings current, double brightness, double maxHighlight, Target target)
             throws IOException, InterruptedException {
         camera.apply(current);
         double currentReading = camera.reading();
         Found best = null;
-        for (Ramp ramp : ramps) {
-            Found found = sweep(camera, ramp, matchBrightness(camera, ramp, brightness, maxHighlight));
+        for (Ramp ramp : target.ramps) {
+            double match = matchBrightness(camera, ramp, brightness, maxHighlight);
+            Found found = sweep(camera, ramp, match, target);
             if (found != null && (best == null || found.reading > best.reading / AS_GOOD
                     || (found.reading >= best.reading * AS_GOOD && found.width > best.width))) best = found;
         }
@@ -125,7 +134,8 @@ final class ExposureSearch {
         return best;
     }
 
-    private static Found sweep(Camera camera, Ramp ramp, double match) throws IOException, InterruptedException {
+    private static Found sweep(Camera camera, Ramp ramp, double match, Target target)
+            throws IOException, InterruptedException {
         int count = 2 * SWEEP_STEPS + 1;
         double[] readings = new double[count];
         double most = 0;
@@ -138,16 +148,22 @@ final class ExposureSearch {
             most = Math.max(most, readings[i]);
         }
         if (most <= 0) return null;
-        int bestStart = 0, bestWidth = 0;
+        int middle = 0, bestWidth = 0;
         for (int i = 0; i < count; i++) {
             int start = i;
             while (i < count && readings[i] >= most * AS_GOOD) i++;
-            if (i - start > bestWidth) {
-                bestStart = start;
-                bestWidth = i - start;
+            int width = i - start;
+            if (width == 0) continue;
+            int candidate = start + (width - 1) / 2;
+            // A nearby ball can read perfectly even at the darkest setting. On ties, favor
+            // the middle closest to the measured brightness match for distant pollen.
+            if (target == Target.POLLEN && width % 2 == 0 && candidate < SWEEP_STEPS) candidate++;
+            boolean closer = Math.abs(candidate - SWEEP_STEPS) < Math.abs(middle - SWEEP_STEPS);
+            if (width > bestWidth || (target == Target.POLLEN && width == bestWidth && closer)) {
+                middle = candidate;
+                bestWidth = width;
             }
         }
-        int middle = bestStart + (bestWidth - 1) / 2;
         return new Found(ramp.settings(match + (middle - SWEEP_STEPS) * SWEEP_STEP), readings[middle], bestWidth);
     }
 
