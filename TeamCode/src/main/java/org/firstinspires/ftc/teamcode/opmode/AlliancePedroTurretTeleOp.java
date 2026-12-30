@@ -96,8 +96,11 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         if (gamepad1.dpad_left && savedPose != null) poseSource = Source.SAVED;
         if (gamepad1.dpad_right) poseSource = Source.AUTOMATIC;
         Source source = poseSource.resolve(pose, savedPose, previousLost);
-        if (previousLost && source == Source.AUTO_START) {
-            telemetry.addLine("POSITION WAS LOST: park on the auto start mark, then START.");
+        if (source == Source.AUTO_START) {
+            telemetry.addLine("RESETTING TO THE AUTO START MARK: the robot must be parked on it.");
+        } else if (previousLost && source == Source.SAVED) {
+            telemetry.addLine("POSITION WAS LOST: using the last good one. If the robot moved since, "
+                    + "park on the auto start mark and press D-pad up.");
         }
         telemetry.addData("Pose source", (poseSource == Source.AUTOMATIC ? "Automatic: " : "") + source);
         showPose("Live Pinpoint", pose);
@@ -108,7 +111,8 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         }
         driveMode.selectDuringInit(gamepad1, telemetry);
         if (driveMode.fieldCentric()) telemetry.addLine("Stick up moves away from the alliance wall.");
-        telemetry.addLine("INIT D-pad: right automatic | left saved | down live | up " + alliance + " auto start");
+        telemetry.addLine("INIT D-pad: right where it was last (automatic) | left saved | down live | up reset to "
+                + alliance + " auto start mark");
     }
 
     private void showPose(String label, Pose pose) {
@@ -229,7 +233,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
             else poseMemory.clearLost();
         }
         if (fieldPositionLost()) {
-            telemetry.addLine("POSITION LOST: drive to the auto start mark and restart TeleOp.");
+            telemetry.addLine("POSITION LOST: park on the auto start mark, restart TeleOp, D-pad up in INIT.");
         }
         intakeToggle.update(gamepad1.x);
         flowerIntakeToggle.update(gamepad1.b);

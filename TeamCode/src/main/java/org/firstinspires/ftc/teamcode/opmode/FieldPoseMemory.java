@@ -18,8 +18,8 @@ final class FieldPoseMemory {
         Source resolve(Pose live, Pose saved, boolean lost) {
             if (this != AUTOMATIC) return this;
             // The last TeleOp lost its position, and Pinpoint may still read a wrong spot that is
-            // inside the field. The driver parks on the auto start mark before restarting.
-            if (lost) return AUTO_START;
+            // inside the field. Go back to the last good one.
+            if (lost) return valid(saved) ? SAVED : AUTO_START;
             return !valid(live) && valid(saved) ? SAVED : LIVE_PINPOINT;
         }
     }
@@ -107,10 +107,9 @@ final class FieldPoseMemory {
 
     boolean lost() { return store.lost(); }
 
-    /** TeleOp lost its position: the next one starts from the auto start mark. */
+    /** TeleOp lost its position: the next one starts from the last good one, not from Pinpoint. */
     void markLost() {
-        latest = null;
-        store.clear(blue);
+        save();
         store.saveLost(true);
     }
 

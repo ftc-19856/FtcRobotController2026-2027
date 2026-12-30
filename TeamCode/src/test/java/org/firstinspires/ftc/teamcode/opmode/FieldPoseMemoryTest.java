@@ -158,22 +158,26 @@ public class FieldPoseMemoryTest {
         assertFalse(FieldPoseMemory.valid(resetLive));
     }
 
-    @Test public void afterALostPositionTeleOpRestartsFromTheLastAutosMark() {
+    @Test public void afterALostPositionTeleOpRestartsFromTheLastGoodOne() {
         Pose usual = new Pose(132, 109, -Math.PI / 2);
         Pose mark = TwoFlowerAuto.wallStart(true);
         FieldPoseMemory auto = new FieldPoseMemory(true, () -> ready);
         assertSame(usual, auto.autoStart(usual));
         auto.startAuto(new TestLocalizer(), mark);
         FieldPoseMemory tele = new FieldPoseMemory(true, () -> ready);
-        tele.record(new Pose(100, 60, 0));
+        tele.record(mark);
+        Pose good = new Pose(100, 60, 0);
+        tele.record(good); // Too soon after the first for a periodic save.
         tele.markLost();
-        tele.save(); // STOP must not bring the stale pose back.
+        tele.save();
 
         FieldPoseMemory restarted = new FieldPoseMemory(true, () -> ready);
-        assertNull(restarted.saved());
+        assertSame(good, restarted.saved());
         assertTrue(restarted.lost());
         // Pinpoint reads a wrong spot that is inside the field: don't trust it.
         Pose wrong = new Pose(70, 70, 1);
+        assertEquals(Source.SAVED, Source.AUTOMATIC.resolve(wrong, restarted.saved(), restarted.lost()));
+        // Only without any good position is the auto start mark the best guess.
         assertEquals(Source.AUTO_START, Source.AUTOMATIC.resolve(wrong, null, restarted.lost()));
         assertEquals(Source.LIVE_PINPOINT, Source.LIVE_PINPOINT.resolve(wrong, null, true));
         assertSame(mark, restarted.autoStart(usual));
