@@ -33,7 +33,7 @@ public class FlowerIntakeTest {
                 });
     }
 
-    @Test public void flowerServoRaisesBothEndpoints100DegreesOnThePrecedingTurn() {
+    @Test public void flowerServoShiftsBothEndpoints90DegreesCounterclockwise() {
         List<PwmRange> ranges = new ArrayList<>();
         List<Double> positions = new ArrayList<>();
         Servo servo = (Servo) Proxy.newProxyInstance(Servo.class.getClassLoader(),
@@ -66,10 +66,10 @@ public class FlowerIntakeTest {
         double pulseSpan = range.usPulseUpper - range.usPulseLower;
         double upPulse = range.usPulseLower + pulseSpan * positions.get(1);
         double downPulse = range.usPulseLower + pulseSpan * positions.get(3);
-        double previousUpPulse = 2400 + 30 / 0.90;
+        double previousUpPulse = 2400 + (30 + 100 - 15 - 360) / 0.90;
         double previousDownPulse = previousUpPulse - 225 / 0.90;
-        assertEquals(100, (upPulse - previousUpPulse) * 0.90 + 360, 1e-6);
-        assertEquals(100, (downPulse - previousDownPulse) * 0.90 + 360, 1e-6);
+        assertEquals(-90, (upPulse - previousUpPulse) * 0.90, 1e-6);
+        assertEquals(-90, (downPulse - previousDownPulse) * 0.90, 1e-6);
         assertEquals(225, (upPulse - downPulse) * 0.90, 1e-6);
     }
 

@@ -19,9 +19,10 @@ public final class RobotConfig {
     public static final String FLOWER_INTAKE_SERVO = "FlowerIntake";
     // The five-turn servo moves 0.90 degrees per µs over the default 600–2400 µs range.
     private static final double FLOWER_INTAKE_DEGREES_PER_POSITION_UNIT = 1800 * 0.90;
-    // The old Up was 30° beyond the default upper pulse. Raise it another 100° on the preceding turn.
+    // The old Up was 30° beyond the default upper pulse. Use the preceding turn.
+    // Lower pulses turn CCW. The 105° trim includes the prior 15° adjustment.
     public static final double FLOWER_INTAKE_UP =
-            1.0 + (30.0 + 100.0 - 360.0) / FLOWER_INTAKE_DEGREES_PER_POSITION_UNIT;
+            1.0 + (30.0 + 100.0 - 105.0 - 360.0) / FLOWER_INTAKE_DEGREES_PER_POSITION_UNIT;
     public static final double FLOWER_INTAKE_DOWN =
             FLOWER_INTAKE_UP - 225.0 / FLOWER_INTAKE_DEGREES_PER_POSITION_UNIT;
     public static final String SHOOTER_SIZE_SERVO = "shooterSize";
