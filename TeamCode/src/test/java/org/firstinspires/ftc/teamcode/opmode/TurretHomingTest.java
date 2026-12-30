@@ -67,6 +67,17 @@ public class TurretHomingTest {
         assertEquals(100, TurretZero.atStart(motor.position, SCALE));
     }
 
+    @Test public void canReachTheStandoffFromTheNewClockwiseLimit() {
+        motor.position = 100 - (int) Math.floor(180 * SCALE);
+        home.start(0, SCALE);
+        motor.position = 513;
+        home.update(1.10);
+        home.update(1.34);
+        home.update(1.47);
+        assertEquals(BACKING_OFF, home.state());
+        assertEquals(471, motor.target);
+    }
+
     @Test public void handsOffToLiveAimAfterVerifyingTheStandoff() {
         TurretZero.set(120);
         startOnStop();
@@ -132,7 +143,7 @@ public class TurretHomingTest {
         assertEquals(0, motor.power, 0);
 
         home.start(0.20, SCALE);
-        motor.position = 1000;
+        motor.position = 1400;
         home.update(0.30);
         assertEquals(FAILED, home.state());
         assertEquals(0, motor.power, 0);

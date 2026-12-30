@@ -38,6 +38,9 @@ or Fixed Turret Intake Shooter to home it again. The blocker closes and
 shooter power is paused during homing. With a trusted Pinpoint pose, Pedro
 Turret resumes aiming at the selected hive as soon as it verifies the standoff.
 If homing fails, check clearance and tap LT to retry.
+Pedro Turret can aim up to 180° clockwise or 90° counterclockwise from
+straight ahead. Check clearance and cable slack through that full travel
+before enabling aim.
 
 Blue and Red Pedro Turret share the last flower arm target with autonomous.
 Auto INIT always raises the arm and saves **Up**. TeleOp INIT shows the saved

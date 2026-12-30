@@ -32,6 +32,17 @@ public class TurretZeroTest {
         assertEquals(0, TurretZero.atStart(0, TICKS));
     }
 
+    @Test public void keepsZeroWhenRestartingAtTheClockwiseEnd() {
+        TurretZero.set(12);
+        for (int sign : new int[] {1, -1}) {
+            double scale = sign * TICKS;
+            int rear = 12 + (int) Math.round(-180 * scale);
+            assertTrue(TurretZero.known(rear, scale));
+            assertEquals(12, TurretZero.atStart(rear, scale));
+            assertFalse(TurretZero.known(12 + (int) Math.round(120 * scale), scale));
+        }
+    }
+
     @Test public void xInInitReplacesTheZero() {
         TurretZero.atStart(12, TICKS);
         TurretZero.set(40);

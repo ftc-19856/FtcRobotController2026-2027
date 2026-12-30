@@ -1,8 +1,10 @@
 package org.firstinspires.ftc.teamcode.opmode;
 
+import static org.firstinspires.ftc.teamcode.RobotConfig.TURRET_CLOCKWISE_LIMIT_DEGREES;
+import static org.firstinspires.ftc.teamcode.RobotConfig.TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES;
+
 /** Calculates the turret angle and velocity from the current Pinpoint reading. */
 final class TurretTracking {
-    static final double LIMIT_DEGREES = 90;
     private static final double MIN_BEARING_RATE = 5;
     private static final double MAX_BEARING_RATE = 360;
     private static final double REVERSAL_LOOKAHEAD_SECONDS = 0.07;
@@ -23,7 +25,7 @@ final class TurretTracking {
     }
 
     void update(double degrees, double degreesPerSecond) {
-        bearing = Math.IEEEremainder(degrees, 360);
+        bearing = wrapBearing(degrees);
         double speed = Math.abs(degreesPerSecond);
         bearingRate = speed >= MIN_BEARING_RATE && speed <= MAX_BEARING_RATE ? degreesPerSecond : 0;
     }
@@ -35,7 +37,7 @@ final class TurretTracking {
 
     double bearing() { return bearing; }
 
-    boolean mirroring() { return Math.abs(bearing) > LIMIT_DEGREES; }
+    boolean mirroring() { return bearing > TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES; }
 
     boolean moving() { return bearingRate != 0; }
 
@@ -53,16 +55,39 @@ final class TurretTracking {
     }
 
     /** Returns NaN within the end margin so the Hub finishes the move in position control. */
-    static double limitedVelocity(double requested, double positionTicks, double travelTicks) {
-        double remaining = travelTicks - Math.signum(requested) * positionTicks;
+    static double limitedVelocity(double requested, double positionTicks, double ticksPerDegree) {
+        if (requested == 0) return 0;
+        boolean clockwise = Math.signum(requested) != Math.signum(ticksPerDegree);
+        double limit = clockwise ? TURRET_CLOCKWISE_LIMIT_DEGREES : TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES;
+        double remaining = travelTicks(limit, ticksPerDegree) - Math.signum(requested) * positionTicks;
         if (remaining <= POSITION_CONTROL_MARGIN_TICKS) return Double.NaN;
         double max = Math.min(MAX_VELOCITY_TICKS_PER_SECOND, (remaining - BRAKING_BUFFER_TICKS) / SLOWDOWN_SECONDS);
         return Math.copySign(Math.min(Math.abs(requested), max), requested);
     }
 
-    private static double reflect(double degrees) {
+    static double travelTicks(double limitDegrees, double ticksPerDegree) {
+        return Math.floor(limitDegrees * Math.abs(ticksPerDegree));
+    }
+
+    static double limitedTickOffset(double degrees, double ticksPerDegree) {
+        double cw = -Math.copySign(travelTicks(TURRET_CLOCKWISE_LIMIT_DEGREES, ticksPerDegree), ticksPerDegree);
+        double ccw = Math.copySign(travelTicks(TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES, ticksPerDegree), ticksPerDegree);
+        return Math.max(Math.min(cw, ccw), Math.min(Math.max(cw, ccw), Math.round(degrees * ticksPerDegree)));
+    }
+
+    private static double wrapBearing(double degrees) {
         double angle = Math.IEEEremainder(degrees, 360);
-        return Math.abs(angle) > LIMIT_DEGREES ? Math.copySign(180 - Math.abs(angle), angle) : angle;
+        return angle == 180 ? -180 : angle;
+    }
+
+    private static double reflect(double degrees) {
+        double angle = wrapBearing(degrees);
+        if (angle <= TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES) return angle;
+        // Sweep back between the limits across the unreachable sector so the
+        // command is continuous where the bearing re-enters the legal arc.
+        double travel = TURRET_CLOCKWISE_LIMIT_DEGREES + TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES;
+        double fraction = (angle - TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES) / (360 - travel);
+        return TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES - fraction * travel;
     }
 
     boolean blocksShooting(double actualDegrees) {

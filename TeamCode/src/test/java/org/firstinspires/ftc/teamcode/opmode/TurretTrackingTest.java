@@ -10,14 +10,15 @@ public class TurretTrackingTest {
     private static final double EPSILON = 1e-9;
     private final TurretTracking tracking = new TurretTracking();
 
-    @Test public void rearBearingsMirrorAcrossTheWholeRearHalf() {
-        double[] bearings = {89, 90, 100, 150, 180, 210, 260, 270, 271};
-        double[] commands = {89, 90, 80, 30, 0, -30, -80, -90, -89};
+    @Test public void tracksClockwiseToTheRearAndMirrorsOnlyTheUnreachableSector() {
+        double[] bearings = {89, 90, 100, 150, 180, 210, 260, 270, 271, -180};
+        double[] commands = {89, 90, 60, -90, -180, -150, -100, -90, -89, -180};
         for (int i = 0; i < bearings.length; i++) {
             tracking.update(bearings[i], 0);
             assertEquals(commands[i], tracking.commandDegrees(), EPSILON);
-            assertEquals(bearings[i] > 90 && bearings[i] < 270, tracking.mirroring());
+            assertEquals(bearings[i] > 90 && bearings[i] < 180, tracking.mirroring());
         }
+        assertFalse(tracking.blocksShooting(-180));
     }
 
     @Test public void immediatelyMatchesChassisRateEvenWithNoPositionError() {
@@ -38,39 +39,46 @@ public class TurretTrackingTest {
         assertEquals(0, TurretTracking.bearingRate(30, 30, 20, 20, 0), EPSILON);
     }
 
-    @Test public void tracksThroughTheRearWrapInBothDirections() {
-        for (int direction : new int[] {1, -1}) {
-            tracking.update(direction * 179, direction * 230);
-            assertEquals(-direction * 230, tracking.targetRate(), EPSILON);
-            tracking.update(direction * 183, direction * 230);
-            assertEquals(-direction * 230, tracking.targetRate(), EPSILON);
-        }
+    @Test public void staysContinuousAndReversesAtTheRearWrap() {
+        tracking.update(179.9, 0);
+        assertEquals(-179.7, tracking.commandDegrees(), EPSILON);
+        tracking.update(180.1, 0);
+        assertEquals(-179.9, tracking.commandDegrees(), EPSILON);
+        tracking.update(-175, -200);
+        assertTrue(tracking.targetRate() > 0);
+        tracking.update(179, 200);
+        assertTrue(tracking.targetRate() > 0);
     }
 
     @Test public void startsBrakingBeforeTheBearingReversesAtEitherSide() {
-        for (int side : new int[] {1, -1}) {
-            for (int direction : new int[] {1, -1}) {
-                tracking.update(side * 90 - direction * 16, direction * 230);
-                assertTrue(side * tracking.targetRate() > 200);
-                tracking.update(side * 90 - direction * 10, direction * 230);
-                assertTrue(side * tracking.targetRate() > 0);
-                assertTrue(side * tracking.targetRate() < 100);
-                tracking.update(side * 90 - direction * 4, direction * 230);
-                assertTrue(side * tracking.targetRate() < 0);
-                assertTrue(Math.abs(tracking.commandDegrees()) <= 90);
-            }
-        }
+        tracking.update(65, 200);
+        assertEquals(200, tracking.targetRate(), EPSILON);
+        tracking.update(85, 200);
+        assertTrue(tracking.targetRate() < 0);
+        tracking.update(-155, -200);
+        assertEquals(-200, tracking.targetRate(), EPSILON);
+        tracking.update(-175, -200);
+        assertTrue(tracking.targetRate() > 0);
     }
 
     @Test public void limitsVelocityAndHandsOffTheOutwardMoveBeforeEitherEnd() {
-        for (int direction : new int[] {1, -1}) {
-            assertEquals(direction * 1200, TurretTracking.limitedVelocity(direction * 1500, 0, 377), EPSILON);
-            assertEquals(direction * 425,
-                    TurretTracking.limitedVelocity(direction * 1100, direction * 301, 377), EPSILON);
-            assertTrue(Double.isNaN(TurretTracking.limitedVelocity(direction * 900, direction * 322, 377)));
-            assertTrue(Double.isNaN(TurretTracking.limitedVelocity(direction * 900, direction * 378, 377)));
-            assertEquals(-direction * 900,
-                    TurretTracking.limitedVelocity(-direction * 900, direction * 378, 377), EPSILON);
+        for (int sign : new int[] {1, -1}) {
+            double scale = sign * 4.0;
+            assertEquals(-sign * 1200, TurretTracking.limitedVelocity(-sign * 1500, 0, scale), EPSILON);
+            assertEquals(sign * 425, TurretTracking.limitedVelocity(sign * 1100, sign * 284, scale), EPSILON);
+            assertTrue(Double.isNaN(TurretTracking.limitedVelocity(sign * 900, sign * 305, scale)));
+            assertEquals(-sign * 900, TurretTracking.limitedVelocity(-sign * 900, -sign * 360, scale), EPSILON);
+            assertTrue(Double.isNaN(TurretTracking.limitedVelocity(-sign * 900, -sign * 665, scale)));
+            assertEquals(sign * 900, TurretTracking.limitedVelocity(sign * 900, -sign * 721, scale), EPSILON);
+        }
+    }
+
+    @Test public void roundsEncoderTargetsInwardAtBothLimits() {
+        for (int sign : new int[] {1, -1}) {
+            double scale = sign * 4.01;
+            assertEquals(-sign * 721, TurretTracking.limitedTickOffset(-180, scale), EPSILON);
+            assertEquals(sign * 360, TurretTracking.limitedTickOffset(90, scale), EPSILON);
+            assertEquals(-sign * 597, TurretTracking.limitedTickOffset(-149, scale), EPSILON);
         }
     }
 

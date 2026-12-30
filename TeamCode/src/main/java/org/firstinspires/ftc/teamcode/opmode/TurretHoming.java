@@ -7,6 +7,9 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import java.util.function.Consumer;
 
+import static org.firstinspires.ftc.teamcode.RobotConfig.TURRET_CLOCKWISE_LIMIT_DEGREES;
+import static org.firstinspires.ftc.teamcode.RobotConfig.TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES;
+
 /** Finds the mechanical stop at low power and calibrates the straight-ahead encoder count. */
 final class TurretHoming {
     private static final double SEEK_POWER = 0.32;
@@ -17,7 +20,7 @@ final class TurretHoming {
     private static final double SEEK_TIMEOUT_SECONDS = 5.0;
     private static final double BACK_OFF_DEGREES = 10.0;
     private static final double STOP_REPEAT_TOLERANCE_DEGREES = 3.0;
-    private static final double MAX_SEEK_DEGREES = 215.0;
+    private static final double SEEK_TRAVEL_MARGIN_DEGREES = 25.0;
     private static final int MOVEMENT_TICKS = 2;
     private static final int TARGET_TOLERANCE_TICKS = 6;
 
@@ -97,7 +100,10 @@ final class TurretHoming {
     private void updateSeek(int current, double now, boolean handOffToAim) {
         boolean first = state == State.SEEKING;
         double travel = direction * (current - (double) startTicks);
-        double limit = first ? MAX_SEEK_DEGREES : BACK_OFF_DEGREES + 5;
+        double oppositeLimit = standoffDegrees > 0
+                ? TURRET_CLOCKWISE_LIMIT_DEGREES : TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES;
+        double limit = first ? oppositeLimit + Math.abs(standoffDegrees) + SEEK_TRAVEL_MARGIN_DEGREES
+                : BACK_OFF_DEGREES + 5;
         if (travel < -TARGET_TOLERANCE_TICKS) {
             fail("Turret moved the wrong way");
             return;

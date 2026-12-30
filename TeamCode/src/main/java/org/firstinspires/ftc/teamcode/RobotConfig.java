@@ -12,6 +12,8 @@ public final class RobotConfig {
     public static final String TURRET_MOTOR = "turret";
     // Positive angles are counterclockwise as viewed from above.
     public static final double TURRET_STANDOFF_DEGREES = 98.5;
+    public static final double TURRET_CLOCKWISE_LIMIT_DEGREES = 180;
+    public static final double TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES = 90;
     // Device type is being confirmed; the intake autonomous does not map the hood.
     public static final String HOOD = "hood";
     public static final String TRANSFER_COLOR_SENSOR = "transferColor";

@@ -18,6 +18,9 @@ import org.firstinspires.ftc.teamcode.pedro.BlueAlliancePaths;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.util.Toggle;
 
+import static org.firstinspires.ftc.teamcode.RobotConfig.TURRET_CLOCKWISE_LIMIT_DEGREES;
+import static org.firstinspires.ftc.teamcode.RobotConfig.TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES;
+
 @Configurable
 @TeleOp(name = "Pedro Hive Turret Aim", group = "Test")
 public class PedroHiveTurretAim extends OpMode {
@@ -25,9 +28,8 @@ public class PedroHiveTurretAim extends OpMode {
     protected static final double HIVE_X = 83;
     protected static final double HIVE_Y = 83;
     private static final double CALIBRATION_ANGLE_DEGREES = -45;
-    private static final double MAX_TURRET_DEGREES = TurretTracking.LIMIT_DEGREES;
     private static final String TRACKING = "Tracking";
-    private static final String MIRRORING = "Mirroring hive behind robot";
+    private static final String MIRRORING = "Mirroring hive outside turret travel";
 
     // Encoder change per degree of counterclockwise turret rotation, including gearing.
     // Measured in INIT: 238 straight ahead, -139 at 90 degrees clockwise.
@@ -339,12 +341,14 @@ public class PedroHiveTurretAim extends OpMode {
         telemetry.addData("Turret ticks per CCW degree", "%.4f", ticksPerDegree);
         telemetry.addData("Turret encoder ticks", encoderTicks);
         telemetry.addData("Turret limits (deg from center)", "CW %.0f / CCW %.0f",
-                MAX_TURRET_DEGREES, MAX_TURRET_DEGREES);
+                TURRET_CLOCKWISE_LIMIT_DEGREES, TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES);
         if (poseInitialized && Double.isFinite(ticksPerDegree) && ticksPerDegree != 0) {
             double angle = (encoderTicks - (double) forwardTicks) / ticksPerDegree;
-            double limit = Math.floor(MAX_TURRET_DEGREES * Math.abs(ticksPerDegree)) / Math.abs(ticksPerDegree);
+            double scale = Math.abs(ticksPerDegree);
+            double cwLimit = TurretTracking.travelTicks(TURRET_CLOCKWISE_LIMIT_DEGREES, scale) / scale;
+            double ccwLimit = TurretTracking.travelTicks(TURRET_COUNTERCLOCKWISE_LIMIT_DEGREES, scale) / scale;
             telemetry.addData("Turret travel left (deg)", "CW %.1f / CCW %.1f",
-                    Math.max(0, limit + angle), Math.max(0, limit - angle));
+                    Math.max(0, cwLimit + angle), Math.max(0, ccwLimit - angle));
         }
         if (status.equals(TRACKING)) {
             afterAimUpdate(pose, turretTracking.bearing(), (encoderTicks - (double) forwardTicks) / ticksPerDegree);
@@ -418,14 +422,13 @@ public class PedroHiveTurretAim extends OpMode {
         double pivotVy = velocity.vy + velocity.omega * (origin.x() - pose.x());
         turretTracking.update(requestedDegrees, TurretTracking.bearingRate(dx, dy, pivotVx, pivotVy, velocity.omega));
         double command = turretTracking.commandDegrees();
-        double travelTicks = Math.floor(MAX_TURRET_DEGREES * Math.abs(ticksPerDegree));
         double velocityCommand = turretTracking.moving()
                 ? TurretTracking.limitedVelocity(turretTracking.requestedVelocity(currentDegrees) * ticksPerDegree,
-                        currentOffset, travelTicks)
+                        currentOffset, ticksPerDegree)
                 : Double.NaN;
         boolean velocityTracking = Double.isFinite(velocityCommand);
         double targetAngle = velocityTracking ? turretTracking.reflectedBearing() : command;
-        double requestedTicks = forwardTicks + limitedTickOffset(targetAngle, ticksPerDegree);
+        double requestedTicks = forwardTicks + TurretTracking.limitedTickOffset(targetAngle, ticksPerDegree);
         if (!Double.isFinite(requestedTicks) || requestedTicks < Integer.MIN_VALUE
                 || requestedTicks > Integer.MAX_VALUE) {
             return "Invalid turret target";
@@ -451,11 +454,6 @@ public class PedroHiveTurretAim extends OpMode {
         else telemetry.addData("Turret power", "%.3f", turretPower);
         telemetry.addData("Turret target ticks", targetTicks);
         return mirroring ? MIRRORING : TRACKING;
-    }
-
-    static double limitedTickOffset(double degrees, double ticksPerDegree) {
-        double maxTicks = Math.floor(MAX_TURRET_DEGREES * Math.abs(ticksPerDegree));
-        return Math.max(-maxTicks, Math.min(maxTicks, Math.round(degrees * ticksPerDegree)));
     }
 
     /** Allows a dashboard tuner to select the opening without simulating gamepad buttons. */
