@@ -61,6 +61,12 @@ position. Drive past the midpoint between the cells by 2 inches to switch.
 With a valid aim, the blocker waits for the turret to be within 6 degrees of
 the selected cell as well as for the wheel to be up to speed.
 
+Blue and Red Pedro Turret TeleOp can also be driven from Panels. Add the
+**First Gamepad** widget to the dashboard and keep it visible. Its sticks and
+buttons do the same as Driver 1's gamepad, in INIT too, and both work at once.
+The robot stops driving if Panels disconnects, but the intake and shooter stay
+as they were, so keep the Driver Station within reach.
+
 In Blue and Red Pedro Turret TeleOp, the upper transfer runs with intake.
 It pauses when motor current meets the stall threshold for 120 ms after
 a 200 ms startup grace period. Hold LB to reverse and clear the pause.

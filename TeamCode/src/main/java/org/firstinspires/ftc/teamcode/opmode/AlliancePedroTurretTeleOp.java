@@ -26,6 +26,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     private final HiveSideSelector hiveSide;
 
     private final Gamepad previousSpeedButtons = new Gamepad();
+    private final PanelsDriver panelsDriver = new PanelsDriver();
     private DcMotor intake;
     private IntakeLoad intakeLoad;
     private TransferStage2 transferStage2;
@@ -91,6 +92,12 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     }
 
     @Override
+    public void init_loop() {
+        panelsDriver.addTo(gamepad1);
+        super.init_loop();
+    }
+
+    @Override
     protected PinpointConfig pinpointConfig() { return Constants.retainPinpointPoseConfig(); }
 
     @Override
@@ -152,6 +159,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     @Override
     public void start() {
+        panelsDriver.addTo(gamepad1);
         flowerIntake = FlowerIntake.startTeleOp(flowerServo);
         logFlowerCommand();
         startTime = getRuntime();
@@ -172,6 +180,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     @Override
     public void loop() {
+        panelsDriver.addTo(gamepad1);
         shootingToggle.update(gamepad1.y);
         super.loop();
     }
@@ -310,6 +319,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
                     flowerIntake.moving() ? "Midpoint" : flowerIsUp ? "Up" : "Down",
                     flowerIntake.commandedPosition());
         }
+        if (panelsDriver.active()) telemetry.addLine("PANELS GAMEPAD IN USE");
         telemetry.addLine("X intake | Hold LB reverse | Hold A to feed at speed");
         telemetry.addLine("B toggle flower intake | RB switch pollen / nectar");
         telemetry.addLine("Tap LT to home the turret.");
