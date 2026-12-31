@@ -61,6 +61,10 @@ position. Drive past the midpoint between the cells by 2 inches to switch.
 With a valid aim, the blocker waits for the turret to be within 6 degrees of
 the selected cell as well as for the wheel to be up to speed.
 
+Blue and Red Pedro Turret TeleOp show what `transferColor` sees: yellow or not,
+red/green/blue, hue and distance. Logcat has every color reading under the tag
+`TransferColor` while the intake runs or the blocker is open.
+
 Blue and Red Pedro Turret TeleOp can also be driven from Panels. Add the
 **First Gamepad** widget to the dashboard and keep it visible. Its sticks and
 buttons do the same as Driver 1's gamepad, in INIT too, and both work at once.

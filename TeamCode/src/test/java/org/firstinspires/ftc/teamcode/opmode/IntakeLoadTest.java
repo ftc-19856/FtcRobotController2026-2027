@@ -32,9 +32,9 @@ public class IntakeLoadTest {
 
     @Test public void warnsOnceWhileJammedAndEndsWhenTheLoadDrops() {
         assertEquals(0, run(2, 1));
-        assertEquals(1, run(7, 2));
+        assertEquals(1, run(8, 2));
         assertTrue(load.jammed());
-        assertEquals(0, run(4.5, 1)); // Only just under the limit: still jammed.
+        assertEquals(0, run(6, 1)); // Only just under the limit: still jammed.
         assertTrue(load.jammed());
         assertEquals(0, run(2, 1));
         assertFalse(load.jammed());

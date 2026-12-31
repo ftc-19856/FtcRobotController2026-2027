@@ -15,8 +15,8 @@ import java.util.Locale;
  */
 @Configurable
 public final class IntakeLoad {
-    /** A first guess. Set it between the current with a normal ball and the current when jammed. */
-    public static volatile double JAM_AMPS = 5.0;
+    /** On 12-31 the intake drew 3-6 A while feeding shots and 8-11 A with the blocker closed. */
+    public static volatile double JAM_AMPS = 7.0;
     /** How long the current must stay high, so grabbing a ball normally doesn't warn. */
     public static volatile double JAM_SECONDS = 0.30;
     private static final double STARTUP_SECONDS = 0.30;
