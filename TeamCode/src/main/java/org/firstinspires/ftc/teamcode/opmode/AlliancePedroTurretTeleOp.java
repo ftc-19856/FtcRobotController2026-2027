@@ -27,6 +27,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     private final Gamepad previousSpeedButtons = new Gamepad();
     private DcMotor intake;
+    private IntakeLoad intakeLoad;
     private TransferStage2 transferStage2;
     private DcMotorEx flywheel;
     private Servo blocker;
@@ -79,6 +80,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         intake.setPower(0);
         intake.setDirection(DcMotorSimple.Direction.FORWARD);
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        intakeLoad = new IntakeLoad(intake);
         transferStage2 = new TransferStage2(hardwareMap);
         flywheel = hardwareMap.get(DcMotorEx.class, RobotConfig.SHOOTER_MOTOR);
         flywheel.setPower(0);
@@ -283,11 +285,14 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         if (homing) transferStage2.stop();
         else transferStage2.update(intakeOn, outtake, open, now);
         transferStage2.addTelemetry(telemetry);
+        if (intakeLoad.update(intakeOn, now)) gamepad1.rumbleBlips(3);
+        intakeLoad.addTelemetry(telemetry);
         if (now - lastPoseLog >= POSE_LOG_SECONDS) {
             lastPoseLog = now;
             Log.i("TeleOpPose", String.format(java.util.Locale.US,
-                    "%s source %s | %s | shooter target %.0f actual %.0f | distance %.1f",
-                    alliance, poseSource, poseAndTurretLog(), targetSpeed, Math.abs(encoderSpeed), distance));
+                    "%s source %s | %s | shooter target %.0f actual %.0f | distance %.1f | %s",
+                    alliance, poseSource, poseAndTurretLog(), targetSpeed, Math.abs(encoderSpeed), distance,
+                    intakeLoad.log()));
         }
         telemetry.addData("Blocker", open ? "Open" : !requested ? "Closed"
                 : aimBlocksFeed ? "Waiting for turret aim, hold A" : "Waiting for wheel speed, hold A");
