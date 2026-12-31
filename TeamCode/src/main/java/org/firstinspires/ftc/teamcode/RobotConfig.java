@@ -7,6 +7,7 @@ public final class RobotConfig {
     public static final String FRONT_RIGHT_MOTOR = "frontRightMotor";
     public static final String BACK_RIGHT_MOTOR = "backRightMotor";
     public static final String INTAKE_MOTOR = "intake";
+    public static final String TRANSFER_STAGE_2_MOTOR = "transferStage2";
     public static final String SHOOTER_MOTOR = "shooter";
     public static final int PEDRO_SHOOTER_REDUCTION_PERCENT = 3;
     public static final String TURRET_MOTOR = "turret";

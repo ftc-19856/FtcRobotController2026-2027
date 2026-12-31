@@ -27,6 +27,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
 
     private final Gamepad previousSpeedButtons = new Gamepad();
     private DcMotor intake;
+    private TransferStage2 transferStage2;
     private DcMotorEx flywheel;
     private Servo blocker;
     private TeleOpBlocker feed;
@@ -78,6 +79,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         intake.setPower(0);
         intake.setDirection(DcMotorSimple.Direction.FORWARD);
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        transferStage2 = new TransferStage2(hardwareMap);
         flywheel = hardwareMap.get(DcMotorEx.class, RobotConfig.SHOOTER_MOTOR);
         flywheel.setPower(0);
         flywheel.setDirection(DcMotorSimple.Direction.FORWARD);
@@ -180,6 +182,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         setBlocker(false);
         flywheel.setPower(0);
         intake.setPower(0);
+        transferStage2.stop();
     }
 
     @Override
@@ -244,13 +247,9 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         if (flowerServo != null && previousCommand != flowerIntake.commandedPosition()) logFlowerCommand();
         double intakePower = FixedTurretIntakeShooterTeleOp.INTAKE_POWER;
         boolean homing = turretHomingBlocksShooting();
-        if (homing) {
-            intake.setPower(0);
-        } else if (gamepad1.left_bumper) {
-            intake.setPower(-intakePower);
-        } else {
-            intake.setPower(intakeToggle.get() ? intakePower : 0);
-        }
+        boolean outtake = !homing && gamepad1.left_bumper;
+        boolean intakeOn = !homing && !outtake && intakeToggle.get();
+        intake.setPower(outtake ? -intakePower : intakeOn ? intakePower : 0);
         int speedChangePercent = (gamepad1.dpad_up && !previousSpeedButtons.dpad_up ? 5 : 0)
                 - (gamepad1.dpad_down && !previousSpeedButtons.dpad_down ? 5 : 0)
                 + (gamepad1.dpad_right && !previousSpeedButtons.dpad_right ? 1 : 0)
@@ -281,6 +280,9 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
                     alliance, hiveX(), hiveY(), distance, targetSpeed, Math.abs(encoderSpeed), power));
         }
         setBlocker(open);
+        if (homing) transferStage2.stop();
+        else transferStage2.update(intakeOn, outtake, targetSpeed > 0, open, now);
+        transferStage2.addTelemetry(telemetry);
         if (now - lastPoseLog >= POSE_LOG_SECONDS) {
             lastPoseLog = now;
             Log.i("TeleOpPose", String.format(java.util.Locale.US,
@@ -295,7 +297,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
                 ? String.format(java.util.Locale.US, "%.1f", distance) : "Unavailable");
         telemetry.addData("Shooter target / actual (ticks/s)", "%.0f / %.0f", targetSpeed, Math.abs(encoderSpeed));
         telemetry.addData("Shooter base / trim (ticks/s)", "%.0f / %+.0f", baseSpeed, speedTrim);
-        telemetry.addData("Intake", gamepad1.left_bumper ? "Reverse" : (intakeToggle.get() ? "On" : "Off"));
+        telemetry.addData("Intake", outtake ? "Reverse" : intakeOn ? "On" : "Off");
         if (flowerServo == null) {
             telemetry.addData("Flower intake", "Servo not found: " + RobotConfig.FLOWER_INTAKE_SERVO);
         } else {
@@ -325,6 +327,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
     @Override
     public void stop() {
         if (intake != null) intake.setPower(0);
+        if (transferStage2 != null) transferStage2.stop();
         if (flywheel != null) flywheel.setPower(0);
         if (started) setBlocker(false);
         super.stop();

@@ -12,6 +12,7 @@ names on the Driver Station:
 | `imu` | Control Hub IMU |
 | `pinpoint` | goBILDA Pinpoint |
 | `intake` | Intake motor |
+| `transferStage2` | Upper transfer motor, on a REV Hub motor port |
 
 The shared drivetrain reverses both left motors and runs all four drive motors
 without encoders, with brake behavior at zero power. Verify wheel directions on
@@ -59,6 +60,16 @@ Blue and Red Pedro Turret choose the nearer hive cell using Pinpoint field
 position. Drive past the midpoint between the cells by 2 inches to switch.
 With a valid aim, the blocker waits for the turret to be within 6 degrees of
 the selected cell as well as for the wheel to be up to speed.
+
+In Blue and Red Pedro Turret TeleOp, the upper transfer runs with intake.
+It pauses when motor current exceeds the load threshold for 120 ms after
+a 200 ms startup grace period. Hold LB to reverse and clear the pause, or
+turn the shooter on to re-arm it. Holding A once the blocker opens keeps
+the transfer running while intake is on. The Driver Station shows the
+stage state and the measured current. In Panels, tune
+`TransferStage2.LOAD_AMPS` from its initial 2.5 A and check
+`TransferStage2.FORWARD_POWER` (0.65 initially). Change its sign if the
+upper rollers feed backward. Current sensing uses the motor power port.
 
 The Pinpoint uses a forward-tracking pod on X and a strafe-tracking pod on Y.
 This code preserves the starter robot's measured convention: forward motion must
