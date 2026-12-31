@@ -14,7 +14,7 @@ import org.firstinspires.ftc.teamcode.RobotConfig;
 @Configurable
 public final class TransferStage2 {
     public static volatile double FORWARD_POWER = 0.65;
-    public static volatile double LOAD_AMPS = 2.5;
+    public static volatile double LOAD_AMPS = 5.0;
     private static final double STARTUP_SECONDS = 0.20;
     private static final double OVERLOAD_SECONDS = 0.12;
 
@@ -23,7 +23,6 @@ public final class TransferStage2 {
     private final DcMotorEx motor;
     private State state = State.OFF;
     private boolean loaded;
-    private boolean shooterWasOn;
     private double forwardSince;
     private double overloadSince = Double.NaN;
     private double amps = Double.NaN;
@@ -41,10 +40,8 @@ public final class TransferStage2 {
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
     }
 
-    void update(boolean intakeOn, boolean outtake, boolean shooterOn, boolean blockerOpen, double now) {
+    void update(boolean intakeOn, boolean outtake, boolean blockerOpen, double now) {
         if (motor == null) return;
-        if (shooterOn && !shooterWasOn) loaded = false;
-        shooterWasOn = shooterOn;
 
         double power = FORWARD_POWER;
         if (!Double.isFinite(power) || power == 0) {

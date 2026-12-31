@@ -62,12 +62,12 @@ With a valid aim, the blocker waits for the turret to be within 6 degrees of
 the selected cell as well as for the wheel to be up to speed.
 
 In Blue and Red Pedro Turret TeleOp, the upper transfer runs with intake.
-It pauses when motor current exceeds the load threshold for 120 ms after
-a 200 ms startup grace period. Hold LB to reverse and clear the pause, or
-turn the shooter on to re-arm it. Holding A once the blocker opens keeps
-the transfer running while intake is on. The Driver Station shows the
-stage state and the measured current. In Panels, tune
-`TransferStage2.LOAD_AMPS` from its initial 2.5 A and check
+It pauses when motor current meets the stall threshold for 120 ms after
+a 200 ms startup grace period. Hold LB to reverse and clear the pause.
+Running the intake with the blocker open also clears the pause and keeps the
+transfer running. The Driver Station shows the stage state and the measured
+current. In Panels, tune `TransferStage2.LOAD_AMPS` from its initial 5.0 A
+using readings from the robot at the configured power, and check
 `TransferStage2.FORWARD_POWER` (0.65 initially). Change its sign if the
 upper rollers feed backward. Current sensing uses the motor power port.
 

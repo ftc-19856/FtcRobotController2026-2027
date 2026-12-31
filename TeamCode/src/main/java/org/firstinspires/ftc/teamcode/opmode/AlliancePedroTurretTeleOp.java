@@ -281,7 +281,7 @@ abstract class AlliancePedroTurretTeleOp extends PedroHiveTurretAim {
         }
         setBlocker(open);
         if (homing) transferStage2.stop();
-        else transferStage2.update(intakeOn, outtake, targetSpeed > 0, open, now);
+        else transferStage2.update(intakeOn, outtake, open, now);
         transferStage2.addTelemetry(telemetry);
         if (now - lastPoseLog >= POSE_LOG_SECONDS) {
             lastPoseLog = now;

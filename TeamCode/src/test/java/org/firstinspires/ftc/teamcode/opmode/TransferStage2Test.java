@@ -29,13 +29,13 @@ public class TransferStage2Test {
 
     @Test public void ignoresStartupCurrentAndIsolatedSpikes() {
         assertEquals(DcMotor.RunMode.RUN_WITHOUT_ENCODER, mode);
-        current = 5;
+        current = 6;
         intake(0.00);
         intake(0.18);
         intake(0.24);
         current = 1;
         intake(0.30);
-        current = 5;
+        current = 6;
         intake(0.40);
         intake(0.50);
         assertEquals(0.65, power, 0);
@@ -46,33 +46,32 @@ public class TransferStage2Test {
     @Test public void loadedStateSurvivesIntakeOffAndOnUntilOuttake() {
         loadStage();
         current = 0;
-        stage.update(false, false, false, false, 1);
+        stage.update(false, false, false, 1);
         intake(2);
         assertEquals(0, power, 0);
-        stage.update(false, true, false, false, 3);
+        stage.update(false, true, false, 3);
         assertEquals(-0.65, power, 0);
         intake(4);
         assertEquals(0.65, power, 0);
     }
 
-    @Test public void shooterStartRearmsIntakeOnceWhileBlockerIsClosed() {
-        loadStage();
-        stage.update(true, false, true, false, 1.00);
+    @Test public void sustainedCurrentBelowTheStallThresholdKeepsIntaking() {
+        current = 4.5;
+        intake(0);
+        intake(0.25);
+        intake(1);
         assertEquals(0.65, power, 0);
-        stage.update(true, false, true, false, 1.25);
-        stage.update(true, false, true, false, 1.40);
-        assertEquals(0, power, 0);
-        stage.update(true, false, true, false, 1.60);
-        assertEquals(0, power, 0);
     }
 
-    @Test public void openBlockerOverridesLoadWhileIntaking() {
+    @Test public void onlyIntakeWithTheOpenBlockerClearsThePause() {
         loadStage();
-        stage.update(true, false, false, true, 1.00);
-        stage.update(true, false, false, true, 2.00);
-        assertEquals(0.65, power, 0);
-        stage.update(false, false, true, true, 2.10);
+        stage.update(false, false, true, 1.00);
         assertEquals(0, power, 0);
+        intake(1.10);
+        assertEquals(0, power, 0);
+        stage.update(true, false, true, 2.00);
+        stage.update(true, false, true, 2.50);
+        assertEquals(0.65, power, 0);
         intake(3);
         assertEquals(0.65, power, 0);
         stage.stop();
@@ -80,7 +79,7 @@ public class TransferStage2Test {
     }
 
     private void loadStage() {
-        current = 5;
+        current = 6;
         intake(0);
         intake(0.25);
         intake(0.40);
@@ -88,6 +87,6 @@ public class TransferStage2Test {
     }
 
     private void intake(double now) {
-        stage.update(true, false, false, false, now);
+        stage.update(true, false, false, now);
     }
 }
