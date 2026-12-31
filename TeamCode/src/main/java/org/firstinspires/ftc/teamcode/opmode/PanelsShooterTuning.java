@@ -1,11 +1,13 @@
 package org.firstinspires.ftc.teamcode.opmode;
 
 import com.bylazar.configurables.annotations.Configurable;
+import com.bylazar.gamepad.PanelsGamepad;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import java.io.IOException;
@@ -14,7 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.firstinspires.ftc.teamcode.RobotConfig;
 
-/** Four-shot tuning through the Panels page; gamepad sticks remain available for driving. */
+/** Four-shot tuning through the Panels page; Driver Station sticks and the Panels gamepad both drive. */
 @Configurable
 @TeleOp(name = "Blue Panels Shooter Tuning", group = "Test")
 public final class PanelsShooterTuning extends PedroHiveTurretAim {
@@ -84,6 +86,13 @@ public final class PanelsShooterTuning extends PedroHiveTurretAim {
     }
 
     @Override protected boolean shooterSizeButton() { return false; }
+
+    /** Merge the Driver Station gamepad with the Panels dashboard gamepad of Driver 1. */
+    @Override protected void driveRobot(Pose pose) {
+        Gamepad pad = PanelsGamepad.INSTANCE.getFirstManager().asCombinedFTCGamepad(gamepad1);
+        drive.driveRobotCentric(-pad.left_stick_y, pad.left_stick_x, pad.right_stick_x);
+    }
+
     @Override protected boolean turretAimEnabled() { return started && shooterOn; }
     @Override protected boolean nectarSelected() {
         return settings != null && settings.projectile == PanelsShotSettings.Projectile.NECTAR;
